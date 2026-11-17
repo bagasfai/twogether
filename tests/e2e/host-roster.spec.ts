@@ -18,6 +18,7 @@ async function pickDateTime(page: Page, label: "Starts" | "Ends", time: string):
   await page.getByRole("button", { name: "Go to the Next Month" }).click();
   await page.getByRole("button", { name: /\b15th\b/ }).click();
   await page.keyboard.press("Escape");
+  await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0);
   await field.getByTestId("datetime-time").fill(time);
 }
 
