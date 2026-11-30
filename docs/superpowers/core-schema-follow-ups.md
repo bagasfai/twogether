@@ -327,6 +327,14 @@ work (Tasks 7, 8, 9, 10, and the final review). That is systematic, not coincide
 trusting 158/158 as a regression net, consider a mutation-style pass: delete each policy,
 guard, and trigger in turn and confirm something actually goes red.
 
+**Done (2026-11-30)** with `scripts/test-mutation-guards.sh`: it drops each RLS policy, loosens
+its `USING` / `WITH CHECK` to `(true)`, and drops each trigger, running the pgTAP suite after
+each mutation. The first full run found 35 survivors. All 35 were test gaps, not policy bugs.
+`057_rls_session_hosting`, `058_rls_live_play`, `059_rls_admin_tables` and
+`060_updated_at_triggers` now kill every one. The script does not cover advisory locks or
+`raise` removal inside guard functions. It takes about 30 minutes and is not in CI. Re-run it
+after adding policies or triggers (`ONLY=<regex>` narrows it).
+
 **The pgTAP suite does not prove race-safety.** Every file runs single-connection in one
 transaction, so the advisory lock is never contended — the suite cannot distinguish the shipped
 code from the same code with every lock line deleted. `scripts/test-concurrent-registration.sh`
