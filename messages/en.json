@@ -256,5 +256,8 @@
       "messageLong": "Message must be 4000 characters or fewer.",
       "spam": "This message could not be sent."
     }
+  },
+  "accountDeleted": {
+    "message": "Your account has been deleted."
   }
 }

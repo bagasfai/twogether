@@ -256,5 +256,8 @@
       "messageLong": "Pesan maksimal 4000 karakter.",
       "spam": "Pesan tidak dapat dikirim."
     }
+  },
+  "accountDeleted": {
+    "message": "Akunmu sudah dihapus."
   }
 }
