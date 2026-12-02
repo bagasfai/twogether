@@ -19,7 +19,7 @@ export type PlanRow = {
 
 export type AdminMembershipRow = {
   id: string;
-  userId: string;
+  userId: string | null;
   memberName: string | null;
   memberAvatarUrl: string | null;
   planName: string | null;

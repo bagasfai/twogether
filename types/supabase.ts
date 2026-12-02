@@ -5,6 +5,7 @@ export type Json =
   | null
   | { [key: string]: Json | undefined }
   | Json[]
+
 export type Database = {
   graphql_public: {
     Tables: {
@@ -37,7 +38,7 @@ export type Database = {
         Row: {
           body: string
           created_at: string
-          created_by: string
+          created_by: string | null
           id: string
           published_at: string | null
           session_id: string | null
@@ -47,7 +48,7 @@ export type Database = {
         Insert: {
           body: string
           created_at?: string
-          created_by: string
+          created_by?: string | null
           id?: string
           published_at?: string | null
           session_id?: string | null
@@ -57,7 +58,7 @@ export type Database = {
         Update: {
           body?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           id?: string
           published_at?: string | null
           session_id?: string | null
@@ -654,6 +655,7 @@ export type Database = {
       memberships: {
         Row: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -665,10 +667,11 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           activated_by?: string | null
+          anonymized_at?: string | null
           cancelled_at?: string | null
           created_at?: string
           duration_days: number
@@ -680,10 +683,11 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours?: number
           started_at?: string | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           activated_by?: string | null
+          anonymized_at?: string | null
           cancelled_at?: string | null
           created_at?: string
           duration_days?: number
@@ -695,7 +699,7 @@ export type Database = {
           quota_total?: number
           refund_cutoff_hours?: number
           started_at?: string | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -724,6 +728,7 @@ export type Database = {
       participants: {
         Row: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -747,6 +752,7 @@ export type Database = {
         }
         Insert: {
           added_by?: string | null
+          anonymized_at?: string | null
           bumped_at?: string | null
           cancelled_at?: string | null
           checked_in_at?: string | null
@@ -770,6 +776,7 @@ export type Database = {
         }
         Update: {
           added_by?: string | null
+          anonymized_at?: string | null
           bumped_at?: string | null
           cancelled_at?: string | null
           checked_in_at?: string | null
@@ -960,21 +967,27 @@ export type Database = {
       session_hosts: {
         Row: {
           added_at: string
+          anonymized_at: string | null
+          id: string
           role: Database["public"]["Enums"]["session_host_role"]
           session_id: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           added_at?: string
+          anonymized_at?: string | null
+          id?: string
           role?: Database["public"]["Enums"]["session_host_role"]
           session_id: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           added_at?: string
+          anonymized_at?: string | null
+          id?: string
           role?: Database["public"]["Enums"]["session_host_role"]
           session_id?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -1179,6 +1192,7 @@ export type Database = {
         Args: { p_membership_id: string }
         Returns: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -1190,7 +1204,7 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1210,6 +1224,7 @@ export type Database = {
         }
         Returns: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -1221,7 +1236,7 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1346,6 +1361,7 @@ export type Database = {
         }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1395,6 +1411,7 @@ export type Database = {
         }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1430,6 +1447,7 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -1441,7 +1459,7 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1454,6 +1472,7 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1623,6 +1642,7 @@ export type Database = {
         Args: { p_participant_id: string; p_to_user_id: string }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1706,8 +1726,11 @@ export type Database = {
     }
   }
 }
+
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
@@ -1736,6 +1759,7 @@ export type Tables<
       ? R
       : never
     : never
+
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
@@ -1760,6 +1784,7 @@ export type TablesInsert<
       ? I
       : never
     : never
+
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
@@ -1784,6 +1809,7 @@ export type TablesUpdate<
       ? U
       : never
     : never
+
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
@@ -1800,6 +1826,7 @@ export type Enums<
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
     : never
+
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
@@ -1816,6 +1843,7 @@ export type CompositeTypes<
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never
+
 export const Constants = {
   graphql_public: {
     Enums: {},
@@ -1857,3 +1885,4 @@ export const Constants = {
     },
   },
 } as const
+
