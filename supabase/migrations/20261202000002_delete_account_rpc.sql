@@ -18,10 +18,13 @@
 -- started between the blocker check and the lock is not cancelled from under
 -- the players.
 --
--- The admin rows are locked FOR UPDATE (in id order) before the last-admin
--- check, and the target is demoted to member in the same transaction, so two
--- admin deletes, or a delete racing setUserRole, cannot both pass JB029, and a
--- retry after a failed auth delete no longer counts the target as an admin.
+-- The admin rows are locked FOR NO KEY UPDATE (in id order) before the
+-- last-admin check, and the target is demoted to member in the same
+-- transaction, so two admin deletes, or a delete racing setUserRole, cannot
+-- both pass JB029, and a retry after a failed auth delete no longer counts the target as an admin.
+-- NO KEY UPDATE, not UPDATE: it does not conflict with the KEY SHARE locks FK
+-- checks take, so a writer that holds a session advisory lock and references
+-- an admin (added_by, registered_by) cannot deadlock with this call.
 --
 -- The set of sessions to lock is read without a lock. A registration that
 -- commits in a session outside that set after the read is caught by a
@@ -69,7 +72,7 @@ begin
       using errcode = 'JB028';
   end if;
 
-  perform 1 from public.profiles where role = 'admin' order by id for update;
+  perform 1 from public.profiles where role = 'admin' order by id for no key update;
 
   if exists (select 1 from public.profiles where id = p_user_id and role = 'admin')
      and not exists (select 1 from public.profiles where role = 'admin' and id <> p_user_id) then
