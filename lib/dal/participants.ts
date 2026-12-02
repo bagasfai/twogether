@@ -75,6 +75,7 @@ export type PublicRosterEntry = {
   registeredAt: string;
   fullName: string | null;
   avatarUrl: string | null;
+  isFormerMember: boolean;
 };
 
 // waitlist_position_of() exists in the database but EXECUTE is revoked from
@@ -373,12 +374,9 @@ export async function listPublicRoster(
   return (data ?? []).map((row) => ({
     status: row.status,
     registeredAt: row.registered_at,
-    fullName: participantDisplayName({
-      fullName: row.profiles?.full_name ?? null,
-      guestName: row.guest_name,
-      anonymizedAt: row.anonymized_at,
-    }),
+    fullName: row.anonymized_at === null ? (row.profiles?.full_name ?? row.guest_name ?? null) : null,
     avatarUrl: row.profiles?.avatar_url ?? null,
+    isFormerMember: row.anonymized_at !== null,
   }));
 }
 

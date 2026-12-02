@@ -26,7 +26,8 @@ function isPublicRosterEntry(value: unknown): value is PublicRosterEntry {
     (PARTICIPANT_STATUSES as readonly string[]).includes(row.status) &&
     typeof row.registeredAt === "string" &&
     (row.fullName === null || typeof row.fullName === "string") &&
-    (row.avatarUrl == null || typeof row.avatarUrl === "string")
+    (row.avatarUrl == null || typeof row.avatarUrl === "string") &&
+    typeof row.isFormerMember === "boolean"
   );
 }
 
@@ -103,7 +104,7 @@ export function RegisteredParticipants({ sessionId }: { sessionId: string }) {
           <li key={index} className="flex items-center justify-between rounded-lg border p-3">
             <span className="flex min-w-0 items-center gap-2">
               <UserAvatar name={entry.fullName} src={entry.avatarUrl} size="sm" />
-              <span className="truncate text-sm font-medium">{entry.fullName ?? t("unnamed")}</span>
+              <span className="truncate text-sm font-medium">{entry.isFormerMember ? t("formerMember") : (entry.fullName ?? t("unnamed"))}</span>
             </span>
             <Badge variant="success">{t("confirmedBadge")}</Badge>
           </li>
@@ -112,7 +113,7 @@ export function RegisteredParticipants({ sessionId }: { sessionId: string }) {
           <li key={confirmed.length + index} className="flex items-center justify-between rounded-lg border p-3">
             <span className="flex min-w-0 items-center gap-2">
               <UserAvatar name={entry.fullName} src={entry.avatarUrl} size="sm" />
-              <span className="truncate text-sm font-medium">{entry.fullName ?? t("unnamed")}</span>
+              <span className="truncate text-sm font-medium">{entry.isFormerMember ? t("formerMember") : (entry.fullName ?? t("unnamed"))}</span>
             </span>
             <Badge variant="warning">{t("waitlistBadge")}</Badge>
           </li>

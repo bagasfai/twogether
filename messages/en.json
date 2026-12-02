@@ -88,7 +88,8 @@
     "registered": "Registered",
     "confirmedBadge": "Confirmed",
     "waitlistBadge": "Waitlist",
-    "unnamed": "Unnamed player"
+    "unnamed": "Unnamed player",
+    "formerMember": "Former member"
   },
   "languageSwitcher": {
     "id": "ID",
