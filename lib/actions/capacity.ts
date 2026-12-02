@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { publicSessionRevalidationPaths } from "@/lib/sessions/revalidate";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal/user";
 import { scheduleEmailDrain } from "@/lib/email/schedule-drain";
@@ -31,5 +32,6 @@ export async function adjustCoachCount(
   scheduleEmailDrain();
   revalidatePath(`/sessions/${parsed.data.sessionId}/manage`);
   revalidatePath("/dashboard");
+  for (const { path, type } of publicSessionRevalidationPaths()) revalidatePath(path, type);
   return ok(null);
 }
