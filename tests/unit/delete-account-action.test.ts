@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }))
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => createServiceClient() }));
 vi.mock("@/lib/dal/user", () => ({ getCurrentUser: () => getCurrentUser() }));
 
-import { adminDeleteMember, deleteAccount } from "@/lib/actions/account";
+import { adminDeleteMember, deleteAccount, getMemberEmailForDeletion } from "@/lib/actions/account";
 import { emailsMatch } from "@/lib/validation/account";
 
 const USER_ID = "aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb";
@@ -306,5 +306,35 @@ describe("adminDeleteMember", () => {
     expect(res).toMatchObject({ ok: false, code: "account_deletion_retry" });
     expect(m.rpc).toHaveBeenCalledTimes(3);
     expect(m.deleteUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("getMemberEmailForDeletion", () => {
+  beforeEach(() => {
+    getCurrentUser.mockResolvedValue({ id: USER_ID, email: "admin@x.com", role: "admin" });
+  });
+
+  it("refuses a non-admin without calling the service client", async () => {
+    getCurrentUser.mockResolvedValue({ id: USER_ID, email: "me@x.com", role: "host" });
+    const m = makeClients();
+    const res = await getMemberEmailForDeletion({ memberId: MEMBER_ID });
+    expect(res).toMatchObject({ ok: false, code: "not_authorized" });
+    expect(m.getUserById).not.toHaveBeenCalled();
+  });
+
+  it("refuses the admin's own id, including uppercase", async () => {
+    const m = makeClients();
+    for (const memberId of [USER_ID, USER_ID.toUpperCase()]) {
+      const res = await getMemberEmailForDeletion({ memberId });
+      expect(res).toMatchObject({ ok: false, code: "not_authorized" });
+    }
+    expect(m.getUserById).not.toHaveBeenCalled();
+  });
+
+  it("returns only the email of another member", async () => {
+    const m = makeClients();
+    const res = await getMemberEmailForDeletion({ memberId: MEMBER_ID.toUpperCase() });
+    expect(res).toEqual({ ok: true, data: { email: "member@x.com" } });
+    expect(m.getUserById).toHaveBeenCalledWith(MEMBER_ID);
   });
 });

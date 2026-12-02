@@ -70,7 +70,7 @@ export default async function AdminPage() {
         description="Change a member's role. Hosts can manage sessions; admins can do everything a host can, plus this page."
         defaultOpen
       >
-        <MemberRoleTable members={members} currentUserId={user.id} />
+        <MemberRoleTable members={members} currentUserId={user.id} memberships={memberships} />
       </AdminSection>
 
       <AdminSection

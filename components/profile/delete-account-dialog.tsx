@@ -25,18 +25,30 @@ import { deleteAccountSchema, emailsMatch, type DeleteAccountInput } from "@/lib
 export type DeleteMembershipSummary = { quotaLeft: number; expiresAt: string | null };
 
 type DeleteAccountDialogProps = {
-  targetEmail: string;
+  targetEmail?: string;
   membership: DeleteMembershipSummary | null;
   submit: (input: DeleteAccountInput) => Promise<ActionResult<null> | undefined>;
   triggerLabel?: string;
+  mode?: "self" | "admin";
+  targetName?: string;
+  loadEmail?: () => Promise<ActionResult<{ email: string }>>;
 };
 
+type EmailState = { status: "idle" | "loading" } | { status: "ready"; email: string } | { status: "failed"; message: string };
+
 export function DeleteAccountDialog({
-  targetEmail,
+  targetEmail: selfEmail,
   membership,
   submit,
   triggerLabel = "Delete account",
+  mode = "self",
+  targetName,
+  loadEmail,
 }: DeleteAccountDialogProps) {
+  const admin = mode === "admin";
+  const [emailState, setEmailState] = useState<EmailState>({ status: "idle" });
+  const targetEmail = admin ? (emailState.status === "ready" ? emailState.email : null) : (selfEmail ?? "");
+  const who = admin ? (targetName ?? "this member") : null;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -47,16 +59,27 @@ export function DeleteAccountDialog({
 
   const typed = useWatch({ control: form.control, name: "confirmEmail" });
   const acknowledged = useWatch({ control: form.control, name: "acknowledgeForfeit" });
-  const canSubmit = emailsMatch(typed, targetEmail) && (membership === null || acknowledged);
+  const canSubmit = targetEmail !== null && emailsMatch(typed, targetEmail) && (membership === null || acknowledged);
 
   function onOpenChange(next: boolean) {
     if (pending) return;
     setOpen(next);
-    if (!next) form.reset();
+    if (!next) {
+      form.reset();
+      if (admin) setEmailState({ status: "idle" });
+      return;
+    }
+    if (admin && loadEmail) {
+      setEmailState({ status: "loading" });
+      void loadEmail().then((result) => {
+        if (result.ok) setEmailState({ status: "ready", email: result.data.email });
+        else setEmailState({ status: "failed", message: result.message });
+      });
+    }
   }
 
   const onSubmit = form.handleSubmit((values) => {
-    if (!emailsMatch(values.confirmEmail, targetEmail)) {
+    if (targetEmail === null || !emailsMatch(values.confirmEmail, targetEmail)) {
       form.setError("confirmEmail", { message: "Email doesn't match." });
       return;
     }
@@ -83,11 +106,11 @@ export function DeleteAccountDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete account</DialogTitle>
+          <DialogTitle>{admin ? `Delete ${who}` : "Delete account"}</DialogTitle>
           <DialogDescription>
-            This permanently removes your profile, avatar, registrations and personal details. Your
-            past attendance stays in session and community totals without your name, as &quot;Former
-            member&quot;.
+            {admin
+              ? `This permanently removes ${who}'s profile, avatar, registrations and personal details. Their past attendance stays in session and community totals without their name, as "Former member".`
+              : 'This permanently removes your profile, avatar, registrations and personal details. Your past attendance stays in session and community totals without your name, as "Former member".'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -102,9 +125,10 @@ export function DeleteAccountDialog({
                       <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
                     </FormControl>
                     <FormLabel className="text-sm font-normal leading-snug">
-                      You have {membership.quotaLeft} sessions left on your membership
-                      {membership.expiresAt ? `, valid until ${formatDate(membership.expiresAt)}` : ""}. Deleting your
-                      account gives them up. This can&apos;t be undone.
+                      {admin ? `${who} has` : "You have"} {membership.quotaLeft} sessions left on{" "}
+                      {admin ? "their" : "your"} membership
+                      {membership.expiresAt ? `, valid until ${formatDate(membership.expiresAt)}` : ""}. Deleting{" "}
+                      {admin ? "the" : "your"} account gives them up. This can&apos;t be undone.
                     </FormLabel>
                   </FormItem>
                 )}
@@ -115,14 +139,31 @@ export function DeleteAccountDialog({
               name="confirmEmail"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Type {targetEmail} to confirm</FormLabel>
+                  <FormLabel>
+                    {targetEmail !== null
+                      ? `Type ${targetEmail} to confirm`
+                      : emailState.status === "failed"
+                        ? "Email unavailable"
+                        : "Loading email..."}
+                  </FormLabel>
                   <FormControl>
-                    <Input {...field} type="email" autoComplete="off" placeholder={targetEmail} />
+                    <Input
+                      {...field}
+                      type="email"
+                      autoComplete="off"
+                      placeholder={targetEmail ?? ""}
+                      disabled={targetEmail === null}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
+            {emailState.status === "failed" ? (
+              <p role="alert" className="text-sm text-destructive">
+                {emailState.message}
+              </p>
+            ) : null}
             {form.formState.errors.root ? (
               <p role="alert" className="text-sm text-destructive">
                 {form.formState.errors.root.message}
@@ -131,11 +172,11 @@ export function DeleteAccountDialog({
             <DialogFooter className="gap-2">
               <DialogClose asChild>
                 <Button type="button" variant="outline" disabled={pending}>
-                  Keep my account
+                  {admin ? "Cancel" : "Keep my account"}
                 </Button>
               </DialogClose>
               <Button type="submit" variant="destructive" disabled={!canSubmit || pending}>
-                {pending ? "Deleting..." : "Delete my account"}
+                {pending ? "Deleting..." : admin ? "Delete member" : "Delete my account"}
               </Button>
             </DialogFooter>
           </form>

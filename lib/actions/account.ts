@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/dal/user";
 import { fail, failFromRpc, failFromZod, ok, type ActionResult } from "@/lib/actions/result";
 import {
   adminDeleteMemberSchema,
+  memberIdSchema,
   deleteAccountSchema,
   emailsMatch,
   type AdminDeleteMemberInput,
@@ -75,6 +76,13 @@ async function finishOrFail(userId: string, avatarPaths: string[]): Promise<Acti
   return ok(null);
 }
 
+async function loadTargetEmail(memberId: string): Promise<ActionResult<{ email: string | null }>> {
+  const { data, error } = await createServiceClient().auth.admin.getUserById(memberId);
+  if (error && error.status !== 404) return fail("unknown");
+  if (!data.user) return fail("not_found");
+  return ok({ email: data.user.email ?? null });
+}
+
 export async function deleteAccount(input: DeleteAccountInput): Promise<ActionResult<null>> {
   const parsed = deleteAccountSchema.safeParse(input);
   if (!parsed.success) return failFromZod(parsed.error);
@@ -117,11 +125,10 @@ export async function adminDeleteMember(input: AdminDeleteMemberInput): Promise<
 
   const { memberId } = parsed.data;
 
-  const { data: target, error: targetError } = await createServiceClient().auth.admin.getUserById(memberId);
-  if (targetError && targetError.status !== 404) return fail("unknown");
-  if (!target.user) return fail("not_found");
+  const target = await loadTargetEmail(memberId);
+  if (!target.ok) return target;
 
-  if (!target.user.email || !emailsMatch(parsed.data.confirmEmail, target.user.email)) {
+  if (!target.data.email || !emailsMatch(parsed.data.confirmEmail, target.data.email)) {
     return fail("validation", undefined, EMAIL_MISMATCH);
   }
 
@@ -144,4 +151,19 @@ export async function adminDeleteMember(input: AdminDeleteMemberInput): Promise<
 
   revalidatePath("/admin");
   return ok(null);
+}
+
+export async function getMemberEmailForDeletion(input: { memberId: string }): Promise<ActionResult<{ email: string }>> {
+  const parsed = memberIdSchema.safeParse(input);
+  if (!parsed.success) return failFromZod(parsed.error);
+
+  const user = await getCurrentUser();
+  if (!user) return fail("not_authenticated");
+  if (user.role !== "admin") return fail("not_authorized");
+  if (parsed.data.memberId === user.id) return fail("not_authorized");
+
+  const target = await loadTargetEmail(parsed.data.memberId);
+  if (!target.ok) return target;
+  if (!target.data.email) return fail("not_found");
+  return ok({ email: target.data.email });
 }

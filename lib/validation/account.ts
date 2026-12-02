@@ -5,9 +5,11 @@ export const deleteAccountSchema = z.object({
   acknowledgeForfeit: z.boolean(),
 });
 
-export const adminDeleteMemberSchema = deleteAccountSchema.extend({
+export const memberIdSchema = z.object({
   memberId: z.uuid().transform((id) => id.toLowerCase()),
 });
+
+export const adminDeleteMemberSchema = deleteAccountSchema.extend(memberIdSchema.shape);
 
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
 export type AdminDeleteMemberInput = z.input<typeof adminDeleteMemberSchema>;
