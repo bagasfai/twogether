@@ -51,6 +51,8 @@ export function DeleteAccountDialog({
   const who = admin ? (targetName ?? "this member") : null;
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [forfeitRequired, setForfeitRequired] = useState(false);
+  const showForfeit = membership !== null || forfeitRequired;
   const [pending, startTransition] = useTransition();
   const form = useForm<DeleteAccountInput>({
     resolver: zodResolver(deleteAccountSchema),
@@ -59,13 +61,14 @@ export function DeleteAccountDialog({
 
   const typed = useWatch({ control: form.control, name: "confirmEmail" });
   const acknowledged = useWatch({ control: form.control, name: "acknowledgeForfeit" });
-  const canSubmit = targetEmail !== null && emailsMatch(typed, targetEmail) && (membership === null || acknowledged);
+  const canSubmit = targetEmail !== null && emailsMatch(typed, targetEmail) && (!showForfeit || acknowledged);
 
   function onOpenChange(next: boolean) {
     if (pending) return;
     setOpen(next);
     if (!next) {
       form.reset();
+      setForfeitRequired(false);
       if (admin) setEmailState({ status: "idle" });
       return;
     }
@@ -93,6 +96,12 @@ export function DeleteAccountDialog({
         router.refresh();
         return;
       }
+      const forfeitError = result.fieldErrors?.acknowledgeForfeit?.[0];
+      if (forfeitError) {
+        setForfeitRequired(true);
+        form.setError("acknowledgeForfeit", { message: forfeitError });
+        return;
+      }
       form.setError("root", { message: result.message });
     });
   });
@@ -115,21 +124,32 @@ export function DeleteAccountDialog({
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
-            {membership ? (
+            {showForfeit ? (
               <FormField
                 control={form.control}
                 name="acknowledgeForfeit"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-start gap-3">
-                    <FormControl>
-                      <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
-                    </FormControl>
-                    <FormLabel className="text-sm font-normal leading-snug">
-                      {admin ? `${who} has` : "You have"} {membership.quotaLeft} sessions left on{" "}
-                      {admin ? "their" : "your"} membership
-                      {membership.expiresAt ? `, valid until ${formatDate(membership.expiresAt)}` : ""}. Deleting{" "}
-                      {admin ? "the" : "your"} account gives them up. This can&apos;t be undone.
-                    </FormLabel>
+                  <FormItem>
+                    <div className="flex flex-row items-start gap-3">
+                      <FormControl>
+                        <Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                      </FormControl>
+                      <FormLabel className="text-sm font-normal leading-snug">
+                        {membership ? (
+                          <>
+                            {admin ? `${who} has` : "You have"} {membership.quotaLeft} sessions left on{" "}
+                            {admin ? "their" : "your"} membership
+                            {membership.expiresAt ? `, valid until ${formatDate(membership.expiresAt)}` : ""}. Deleting{" "}
+                            {admin ? "the" : "your"} account gives them up. This can&apos;t be undone.
+                          </>
+                        ) : admin ? (
+                          <>This member has an active membership. Deleting the account gives it up. This can&apos;t be undone.</>
+                        ) : (
+                          <>You have an active membership. Deleting your account gives it up. This can&apos;t be undone.</>
+                        )}
+                      </FormLabel>
+                    </div>
+                    <FormMessage />
                   </FormItem>
                 )}
               />
