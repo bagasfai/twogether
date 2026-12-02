@@ -26,11 +26,20 @@
 -- checks take, so a writer that holds a session advisory lock and references
 -- an admin (added_by, registered_by) cannot deadlock with this call.
 --
--- The set of sessions to lock is read without a lock. A registration that
--- commits in a session outside that set after the read is caught by a
--- re-check after the cancels: any active own or guest row left in a draft or
--- scheduled session raises JB031 and the whole call rolls back; the caller
--- retries. No session outside the ascending set is locked.
+-- The set of sessions to lock is read without a lock, so a registration can
+-- commit after that read in a session outside the set. Two checks catch it;
+-- either raises and the whole call rolls back, and the caller retries. No
+-- session outside the ascending set is locked.
+-- 1. The memberships forfeit runs before the re-check. register_for_session
+--    holds the member's uncancelled membership rows (lock_current_membership)
+--    until it commits, so the forfeit waits for any such registration, and the
+--    re-check after it (a new read committed snapshot) sees the row: JB031.
+--    The re-check also covers guest rows the member registered.
+-- 2. The participants detach checks the rows it detaches itself, in the same
+--    statement: an active own row in a draft or scheduled session raises
+--    JB031, one in a live session JB030. A row committed after that statement
+--    keeps user_id = target and is removed by the auth delete's cascade, which
+--    runs the delete promotion trigger like any other removed seat.
 --
 -- A second call for the same user (the auth delete failed after the first
 -- call committed) finds nothing to cancel or detach and returns the same
@@ -46,6 +55,8 @@ declare
   v_user uuid := auth.uid();
   v_session_id uuid;
   v_locked uuid[] := '{}';
+  v_active_live boolean;
+  v_active_upcoming boolean;
 begin
   if current_setting('transaction_isolation') <> 'read committed' then
     raise exception 'delete_account requires read committed isolation, got %',
@@ -134,6 +145,11 @@ begin
      and (p.user_id = p_user_id
           or (p.user_id is null and p.registered_by = p_user_id));
 
+  update public.memberships
+     set cancelled_at = now()
+   where user_id = p_user_id
+     and cancelled_at is null;
+
   if exists (
     select 1
       from public.participants p
@@ -147,15 +163,29 @@ begin
       using errcode = 'JB031';
   end if;
 
-  update public.memberships
-     set cancelled_at = now()
-   where user_id = p_user_id
-     and cancelled_at is null;
+  with detached as (
+    update public.participants
+       set user_id = null,
+           anonymized_at = now()
+     where user_id = p_user_id
+    returning session_id, status
+  )
+  select coalesce(bool_or(s.status = 'live'), false),
+         coalesce(bool_or(s.status in ('draft', 'scheduled')), false)
+    into v_active_live, v_active_upcoming
+    from detached d
+    join public.sessions s on s.id = d.session_id
+   where d.status in ('confirmed', 'waiting_list')
+     and s.status in ('draft', 'scheduled', 'live');
 
-  update public.participants
-     set user_id = null,
-         anonymized_at = now()
-   where user_id = p_user_id;
+  if v_active_live then
+    raise exception 'account has an active registration in a live session'
+      using errcode = 'JB030';
+  end if;
+  if v_active_upcoming then
+    raise exception 'account gained an upcoming registration while being deleted'
+      using errcode = 'JB031';
+  end if;
 
   update public.memberships
      set user_id = null,

@@ -4,7 +4,7 @@
 -- JWT, and assertions `reset role` first so RLS does not hide rows.
 
 begin;
-select plan(52);
+select plan(58);
 
 -- Users: 01 host H; 02 host H2; 03 admin A; 04 member M; 05 W; 06 X;
 -- 07 live player L; 08 outsider O; 09 member N; 10 Y; 11 Z; 12 and 13 admins
@@ -93,6 +93,8 @@ values
   ('e6400004-0064-0000-0000-000000000000', '00000004-0064-0064-0064-000000000000', 0, 5, 30, 24,
    now() - interval '1 day', now() + interval '29 days'),
   ('e6400009-0064-0000-0000-000000000000', '00000009-0064-0064-0064-000000000000', 0, 5, 30, 24,
+   now() - interval '1 day', now() + interval '29 days'),
+  ('e6400014-0064-0000-0000-000000000000', '00000014-0064-0064-0064-000000000000', 0, 5, 30, 24,
    now() - interval '1 day', now() + interval '29 days');
 
 insert into public.galleries (id, session_id, title, created_by)
@@ -268,6 +270,59 @@ select is(
   0, 'late_guest_registration_rolled_back');
 
 drop trigger zz_late_registration on public.participants;
+
+-- The same race one step later: a registration that held R's membership rows
+-- commits while the forfeit waits for them. A trigger on the forfeit update
+-- stands in for it. A row in a scheduled session is caught by the re-check
+-- (JB031); a row in a live session is not looked at by the re-check and is
+-- caught by the guarded detach (JB030).
+
+create function pg_temp.late_registration_at_forfeit()
+returns trigger
+language plpgsql
+as $$
+begin
+  insert into public.participants (session_id, user_id, status, registered_at)
+  values (current_setting('test.late_session')::uuid, '00000014-0064-0064-0064-000000000000',
+          'confirmed', clock_timestamp());
+  return null;
+end;
+$$;
+
+create trigger zz_late_registration_at_forfeit
+after update on public.memberships
+for each row
+when (new.id = 'e6400014-0064-0000-0000-000000000000'
+      and old.cancelled_at is null and new.cancelled_at is not null)
+execute function pg_temp.late_registration_at_forfeit();
+
+set local test.late_session = 'a6400009-0064-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000014-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000014-0064-0064-0064-000000000000') $$,
+  'JB031', null, 'late_registration_at_forfeit_raises_JB031');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'late_registration_at_forfeit_changes_nothing');
+select is(
+  (select count(*)::int from public.participants where session_id = 'a6400009-0064-0000-0000-000000000000'),
+  0, 'late_registration_at_forfeit_rolled_back');
+
+set local test.late_session = 'a6400006-0064-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000014-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000014-0064-0064-0064-000000000000') $$,
+  'JB030', null, 'late_live_registration_caught_by_guarded_detach');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'late_live_registration_changes_nothing');
+select is(
+  (select count(*)::int from public.participants
+    where session_id = 'a6400006-0064-0000-0000-000000000000'
+      and user_id = '00000014-0064-0064-0064-000000000000'),
+  0, 'late_live_registration_rolled_back');
+
+drop trigger zz_late_registration_at_forfeit on public.memberships;
 
 -- ======== member self-delete ========
 
