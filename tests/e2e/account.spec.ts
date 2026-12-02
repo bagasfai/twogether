@@ -121,12 +121,16 @@ test("admin deletes a member from the admin table", async ({ browser }) => {
         await trigger.click();
         const dialog = page.getByRole("dialog");
         await dialog.getByLabel(`Type ${doomed.email} to confirm`).fill(doomed.email);
+
         await dialog.getByRole("button", { name: "Delete member" }).click();
 
-        await expect(row).toHaveCount(0, { timeout: 30_000 });
-        await expect
-          .poll(async () => (await admin().from("profiles").select("id").eq("id", doomed.id)).data?.length)
-          .toBe(0);
+        // The open modal aria-hides the table, so a role query sees no rows until the dialog closes.
+        await expect(page.getByText("Member deleted").first()).toBeVisible({ timeout: 30_000 });
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole("row").filter({ hasText: adminUser.fullName })).toHaveCount(1);
+        await expect(row).toHaveCount(0);
+        const { data } = await admin().from("profiles").select("id").eq("id", doomed.id);
+        expect(data ?? []).toHaveLength(0);
       } finally {
         await context.close();
       }
