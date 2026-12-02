@@ -1,0 +1,348 @@
+-- Covers migration 20261202000002_delete_account_rpc.sql.
+--
+-- Setup runs as the superuser; RPC calls switch to `authenticated` with a
+-- JWT, and assertions `reset role` first so RLS does not hide rows.
+
+begin;
+select plan(38);
+
+-- Users: 01 host H; 02 host H2; 03 admin A; 04 member M; 05 W; 06 X;
+-- 07 live player L; 08 outsider O; 09 member N; 10 Y; 11 Z.
+insert into auth.users (id, email)
+select ('000000' || lpad(n::text, 2, '0') || '-0064-0064-0064-000000000000')::uuid,
+       'u' || n || '-064@test.local'
+  from generate_series(1, 11) n;
+
+update public.profiles set role = 'member' where role = 'admin';
+update public.profiles set role = 'host'
+ where id in ('00000001-0064-0064-0064-000000000000', '00000002-0064-0064-0064-000000000000');
+update public.profiles set role = 'admin'
+ where id = '00000003-0064-0064-0064-000000000000';
+
+-- S1 full (M confirmed, W then X then M's guest waiting); S2 (Y confirmed, M
+-- then Z waiting); S3 and S4 upcoming premium; HS scheduled; LS live; P
+-- completed (owned by H2).
+insert into public.sessions
+  (id, title, starts_at, ends_at, location, max_participants, waitlist_capacity,
+   court_count, created_by, status, registration_state)
+select s.id::uuid, 'S', s.starts, s.starts + interval '2 hours', 'GOR', s.max_p, 5, 1,
+       s.owner::uuid, s.status::public.session_status, 'open'
+  from (values
+    ('a6400001-0064-0000-0000-000000000000', now() + interval '3 days', 1,
+     '00000001-0064-0064-0064-000000000000', 'scheduled'),
+    ('a6400002-0064-0000-0000-000000000000', now() + interval '3 days', 1,
+     '00000001-0064-0064-0064-000000000000', 'scheduled'),
+    ('a6400003-0064-0000-0000-000000000000', now() + interval '3 days', 4,
+     '00000001-0064-0064-0064-000000000000', 'scheduled'),
+    ('a6400004-0064-0000-0000-000000000000', now() + interval '3 days', 4,
+     '00000001-0064-0064-0064-000000000000', 'scheduled'),
+    ('a6400005-0064-0000-0000-000000000000', now() + interval '5 days', 4,
+     '00000001-0064-0064-0064-000000000000', 'scheduled'),
+    ('a6400006-0064-0000-0000-000000000000', now() - interval '1 hour', 4,
+     '00000001-0064-0064-0064-000000000000', 'live'),
+    ('a6400007-0064-0000-0000-000000000000', now() - interval '3 days', 4,
+     '00000002-0064-0064-0064-000000000000', 'completed')
+  ) as s(id, starts, max_p, owner, status);
+
+insert into public.session_hosts (session_id, user_id, role)
+values ('a6400005-0064-0000-0000-000000000000', '00000002-0064-0064-0064-000000000000', 'cohost');
+
+insert into public.participants (id, session_id, user_id, status, registered_at) values
+  ('b6400101-0064-0000-0000-000000000000', 'a6400001-0064-0000-0000-000000000000',
+   '00000004-0064-0064-0064-000000000000', 'confirmed', now() - interval '5 hours'),
+  ('b6400102-0064-0000-0000-000000000000', 'a6400001-0064-0000-0000-000000000000',
+   '00000005-0064-0064-0064-000000000000', 'waiting_list', now() - interval '4 hours'),
+  ('b6400103-0064-0000-0000-000000000000', 'a6400001-0064-0000-0000-000000000000',
+   '00000006-0064-0064-0064-000000000000', 'waiting_list', now() - interval '3 hours'),
+  ('b6400201-0064-0000-0000-000000000000', 'a6400002-0064-0000-0000-000000000000',
+   '00000010-0064-0064-0064-000000000000', 'confirmed', now() - interval '5 hours'),
+  ('b6400202-0064-0000-0000-000000000000', 'a6400002-0064-0000-0000-000000000000',
+   '00000004-0064-0064-0064-000000000000', 'waiting_list', now() - interval '4 hours'),
+  ('b6400203-0064-0000-0000-000000000000', 'a6400002-0064-0000-0000-000000000000',
+   '00000011-0064-0064-0064-000000000000', 'waiting_list', now() - interval '3 hours'),
+  ('b6400601-0064-0000-0000-000000000000', 'a6400006-0064-0000-0000-000000000000',
+   '00000007-0064-0064-0064-000000000000', 'confirmed', now() - interval '2 days');
+insert into public.participants (id, session_id, user_id, guest_name, registered_by, status, registered_at) values
+  ('b6400104-0064-0000-0000-000000000000', 'a6400001-0064-0000-0000-000000000000',
+   null, 'Guest', '00000004-0064-0064-0064-000000000000', 'waiting_list', now() - interval '2 hours');
+insert into public.participants (id, session_id, user_id, status, registered_at, checked_in_at) values
+  ('b6400701-0064-0000-0000-000000000000', 'a6400007-0064-0000-0000-000000000000',
+   '00000004-0064-0064-0064-000000000000', 'confirmed', now() - interval '4 days', now() - interval '3 days');
+
+insert into public.courts (id, session_id, court_number)
+values ('c6400701-0064-0000-0000-000000000000', 'a6400007-0064-0000-0000-000000000000', 1)
+on conflict (session_id, court_number) do nothing;
+insert into public.matches (id, session_id, court_id, status, started_at, completed_at)
+select 'd6400701-0064-0000-0000-000000000000', 'a6400007-0064-0000-0000-000000000000',
+       c.id, 'completed', now() - interval '3 days', now() - interval '3 days'
+  from public.courts c
+ where c.session_id = 'a6400007-0064-0000-0000-000000000000' and c.court_number = 1;
+insert into public.match_players (match_id, participant_id, team)
+values ('d6400701-0064-0000-0000-000000000000', 'b6400701-0064-0000-0000-000000000000', 1);
+
+insert into public.memberships
+  (id, user_id, price_idr, quota_total, duration_days, refund_cutoff_hours, started_at, expires_at)
+values
+  ('e6400004-0064-0000-0000-000000000000', '00000004-0064-0064-0064-000000000000', 0, 5, 30, 24,
+   now() - interval '1 day', now() + interval '29 days'),
+  ('e6400009-0064-0000-0000-000000000000', '00000009-0064-0064-0064-000000000000', 0, 5, 30, 24,
+   now() - interval '1 day', now() + interval '29 days');
+
+insert into public.galleries (id, session_id, title, created_by)
+values ('f6400001-0064-0000-0000-000000000000', 'a6400007-0064-0000-0000-000000000000', 'G',
+        '00000002-0064-0064-0064-000000000000');
+insert into public.gallery_photos (id, gallery_id, storage_path, uploaded_by, status)
+values ('f6400002-0064-0000-0000-000000000000', 'f6400001-0064-0000-0000-000000000000',
+        'f6400001-0064-0000-0000-000000000000/photo-0064.jpg',
+        '00000004-0064-0064-0064-000000000000', 'approved');
+insert into storage.objects (bucket_id, name, owner, owner_id) values
+  ('gallery', 'f6400001-0064-0000-0000-000000000000/photo-0064.jpg',
+   '00000004-0064-0064-0064-000000000000', '00000004-0064-0064-0064-000000000000'),
+  ('avatars', '00000004-0064-0064-0064-000000000000/avatar.webp',
+   '00000004-0064-0064-0064-000000000000', '00000004-0064-0064-0064-000000000000');
+
+insert into public.announcements (id, title, body, created_by)
+values ('f6400003-0064-0000-0000-000000000000', 'A', 'B', '00000004-0064-0064-0064-000000000000');
+insert into public.member_levels (user_id, level, set_by)
+values ('00000004-0064-0064-0064-000000000000', 'beginner', '00000003-0064-0064-0064-000000000000');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000004-0064-0064-0064-000000000000","role":"authenticated"}';
+select public.register_for_session('a6400003-0064-0000-0000-000000000000') is not null as registered;
+set local request.jwt.claims = '{"sub":"00000009-0064-0064-0064-000000000000","role":"authenticated"}';
+select public.register_for_session('a6400004-0064-0000-0000-000000000000') is not null as registered;
+reset role;
+
+create function pg_temp.fixture_state()
+returns text
+language sql
+as $$
+  select md5(
+    coalesce((select string_agg(p.id::text || p.status::text || coalesce(p.user_id::text, '-')
+                                || coalesce(p.anonymized_at::text, '-')
+                                || coalesce(p.cancelled_at::text, '-'), ',' order by p.id)
+                from public.participants p where p.id::text like '%-0064-%'), '')
+    || coalesce((select string_agg(m.id::text || coalesce(m.user_id::text, '-')
+                                   || coalesce(m.cancelled_at::text, '-')
+                                   || coalesce(m.anonymized_at::text, '-'), ',' order by m.id)
+                   from public.memberships m where m.id::text like '%-0064-%'), '')
+    || coalesce((select string_agg(h.session_id::text || coalesce(h.user_id::text, '-')
+                                   || coalesce(h.anonymized_at::text, '-'), ',' order by h.session_id, h.role)
+                   from public.session_hosts h where h.session_id::text like '%-0064-%'), '')
+    || coalesce((select string_agg(coalesce(u.refunded_at::text, 'live'), ',' order by u.id)
+                   from public.membership_usages u where u.membership_id::text like '%-0064-%'), '')
+    || coalesce((select string_agg(o.name || coalesce(o.owner::text, '-') || coalesce(o.owner_id, '-'),
+                                   ',' order by o.name)
+                   from storage.objects o where o.name like '%0064%'), '')
+  );
+$$;
+
+create table pg_temp.before as select pg_temp.fixture_state() as state;
+
+-- ======== fixtures ========
+
+select is(
+  (select string_agg(p.user_id::text || ':' || p.status::text || ':' || p.is_premium::text
+                     || ':' || (u.refunded_at is null)::text, ' ' order by p.user_id)
+     from public.participants p
+     join public.membership_usages u on u.participant_id = p.id
+    where p.session_id in ('a6400003-0064-0000-0000-000000000000',
+                           'a6400004-0064-0000-0000-000000000000')),
+  '00000004-0064-0064-0064-000000000000:confirmed:true:true '
+  || '00000009-0064-0064-0064-000000000000:confirmed:true:true',
+  'fixtures: M and N hold a premium seat with a live usage'
+);
+
+-- ======== grant surface ========
+
+select ok(not has_function_privilege('anon', 'public.delete_account(uuid)', 'execute'),
+  'anon_cannot_execute_delete_account');
+select ok(has_function_privilege('authenticated', 'public.delete_account(uuid)', 'execute'),
+  'authenticated_can_execute_delete_account');
+
+-- ======== authorization and blockers ========
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000008-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000004-0064-0064-0064-000000000000') $$,
+  'JB007', null, 'outsider_cannot_delete_another_member');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'outsider_changes_nothing');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000001-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000001-0064-0064-0064-000000000000') $$,
+  'JB028', null, 'owner_of_upcoming_session_blocked');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'owner_blocker_changes_nothing');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000003-0064-0064-0064-000000000000') $$,
+  'JB029', null, 'last_admin_blocked');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'last_admin_blocker_changes_nothing');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000007-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000007-0064-0064-0064-000000000000') $$,
+  'JB030', null, 'active_in_live_session_blocked');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'live_blocker_changes_nothing');
+
+-- ======== member self-delete ========
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000004-0064-0064-0064-000000000000","role":"authenticated"}';
+select is(
+  public.delete_account('00000004-0064-0064-0064-000000000000'),
+  array['00000004-0064-0064-0064-000000000000/avatar.webp'],
+  'self_delete_returns_avatar_paths');
+reset role;
+
+select is(
+  (select status::text from public.participants where id = 'b6400102-0064-0000-0000-000000000000'),
+  'confirmed', 's1_first_waiter_promoted');
+select is(
+  (select status::text from public.participants where id = 'b6400103-0064-0000-0000-000000000000'),
+  'waiting_list', 's1_second_waiter_still_waiting');
+select is(
+  (select status::text from public.participants where id = 'b6400104-0064-0000-0000-000000000000'),
+  'cancelled', 's1_guest_registered_by_member_cancelled');
+select is(
+  (select status::text || ':' || (cancelled_at is not null)::text || ':' || (checked_in_at is null)::text
+          || ':' || coalesce(user_id::text, '-') || ':' || (anonymized_at is not null)::text
+     from public.participants where id = 'b6400101-0064-0000-0000-000000000000'),
+  'cancelled:true:true:-:true', 's1_member_seat_cancelled_and_detached');
+
+select is(
+  (select status::text from public.participants where id = 'b6400202-0064-0000-0000-000000000000'),
+  'cancelled', 's2_member_waitlist_row_cancelled');
+select is(
+  (select string_agg(user_id::text || ':' || status::text || ':'
+                     || (registered_at = now() - interval '3 hours'
+                         or registered_at = now() - interval '5 hours')::text,
+                     ' ' order by registered_at, id)
+     from public.participants
+    where session_id = 'a6400002-0064-0000-0000-000000000000' and status <> 'cancelled'),
+  '00000010-0064-0064-0064-000000000000:confirmed:true '
+  || '00000011-0064-0064-0064-000000000000:waiting_list:true',
+  's2_no_promotion_and_waitlist_order_unchanged');
+
+select is(
+  (select string_agg(coalesce(refund_reason, 'live'), ',')
+     from public.membership_usages
+    where membership_id = 'e6400004-0064-0000-0000-000000000000'),
+  'member_cancel_before_cutoff', 's3_usage_refunded_by_member_cutoff_rule');
+
+select is(
+  (select (cancelled_at is not null)::text || ':' || (anonymized_at is not null)::text
+          || ':' || coalesce(user_id::text, '-')
+     from public.memberships where id = 'e6400004-0064-0000-0000-000000000000'),
+  'true:true:-', 'membership_forfeited_and_detached');
+
+select is(
+  (select status::text || ':' || coalesce(user_id::text, '-') || ':' || (anonymized_at is not null)::text
+          || ':' || (checked_in_at is not null)::text
+     from public.participants where id = 'b6400701-0064-0000-0000-000000000000'),
+  'confirmed:-:true:true', 'past_participation_detached_and_kept');
+select ok(
+  exists (select 1 from public.match_players
+           where participant_id = 'b6400701-0064-0000-0000-000000000000'),
+  'past_match_player_row_kept');
+
+select is(
+  (select coalesce(owner::text, '-') || ':' || coalesce(owner_id, '-')
+     from storage.objects
+    where bucket_id = 'gallery' and name = 'f6400001-0064-0000-0000-000000000000/photo-0064.jpg'),
+  '-:-', 'gallery_object_owner_cleared');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000004-0064-0064-0064-000000000000","role":"authenticated"}';
+select is(
+  public.delete_account('00000004-0064-0064-0064-000000000000'),
+  array['00000004-0064-0064-0064-000000000000/avatar.webp'],
+  'second_call_succeeds_and_returns_same_paths');
+reset role;
+
+-- ======== admin deletes a member ========
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select is(
+  public.delete_account('00000009-0064-0064-0064-000000000000'),
+  '{}'::text[],
+  'admin_delete_returns_no_paths');
+reset role;
+
+select is(
+  (select string_agg(coalesce(refund_reason, 'live'), ',')
+     from public.membership_usages
+    where membership_id = 'e6400009-0064-0000-0000-000000000000'),
+  'host_cancel', 'admin_delete_refunds_via_host_cancel');
+
+-- ======== host with only past sessions ========
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000002-0064-0064-0064-000000000000","role":"authenticated"}';
+select lives_ok(
+  $$ select public.delete_account('00000002-0064-0064-0064-000000000000') $$,
+  'host_of_completed_session_can_delete');
+reset role;
+
+select is(
+  (select string_agg(role::text || ':' || coalesce(user_id::text, '-') || ':'
+                     || (anonymized_at is not null)::text, ',')
+     from public.session_hosts where session_id = 'a6400007-0064-0000-0000-000000000000'),
+  'owner:-:true', 'completed_session_host_row_detached');
+select ok(
+  not exists (select 1 from public.session_hosts
+               where user_id = '00000002-0064-0064-0064-000000000000'),
+  'upcoming_cohost_row_removed');
+
+-- ======== auth delete leaves no reference ========
+
+select lives_ok(
+  $$ delete from auth.users where id = '00000004-0064-0064-0064-000000000000' $$,
+  'auth_user_delete_succeeds');
+
+select is(
+  (select count(*)::int from public.participants
+    where '00000004-0064-0064-0064-000000000000' in (user_id, registered_by, added_by, paid_by_user_id)),
+  0, 'no_participants_reference');
+select is(
+  (select count(*)::int from public.memberships
+    where '00000004-0064-0064-0064-000000000000' in (user_id, activated_by)),
+  0, 'no_memberships_reference');
+select is(
+  (select count(*)::int from public.session_hosts
+    where user_id = '00000004-0064-0064-0064-000000000000'),
+  0, 'no_session_hosts_reference');
+select is(
+  (select count(*)::int from public.gallery_photos
+    where '00000004-0064-0064-0064-000000000000' in (uploaded_by, reviewed_by)),
+  0, 'no_gallery_photos_reference');
+select is(
+  (select count(*)::int from public.announcements
+    where created_by = '00000004-0064-0064-0064-000000000000'),
+  0, 'no_announcements_reference');
+select is(
+  (select count(*)::int from public.member_levels
+    where '00000004-0064-0064-0064-000000000000' in (user_id, set_by)),
+  0, 'no_member_levels_reference');
+
+select is(
+  (select count(*)::int from public.participants
+    where id in ('b6400101-0064-0000-0000-000000000000', 'b6400202-0064-0000-0000-000000000000',
+                 'b6400701-0064-0000-0000-000000000000')),
+  3, 'detached_participant_rows_survive_auth_delete');
+select ok(
+  exists (select 1 from public.memberships where id = 'e6400004-0064-0000-0000-000000000000'),
+  'detached_membership_survives_auth_delete');
+
+select * from finish();
+rollback;

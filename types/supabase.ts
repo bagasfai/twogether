@@ -1338,6 +1338,7 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["user_role"]
       }
+      delete_account: { Args: { p_user_id: string }; Returns: string[] }
       faq_create: {
         Args: {
           p_answer_en: string
