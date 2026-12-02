@@ -31,6 +31,9 @@ describe("mapRpcError", () => {
     ["JB025", "invalid_state"],
     ["JB026", "invalid_state"],
     ["JB027", "player_in_match"],
+    ["JB028", "account_owns_sessions"],
+    ["JB029", "account_last_admin"],
+    ["JB030", "account_in_live_session"],
   ] as const;
 
   it.each(cases)("maps %s to %s", (pgCode, appCode) => {
@@ -55,6 +58,18 @@ describe("mapRpcError", () => {
   it("explains a blocked hand-over without telling a member to cancel a match", () => {
     expect(mapRpcError({ code: "JB027" }).message).toBe(
       "This player is in an active match. The seat can be handed over once the match ends or is cancelled.",
+    );
+  });
+
+  it("gives the account deletion codes their exact messages", () => {
+    expect(mapRpcError({ code: "JB028" }).message).toBe(
+      "You own upcoming sessions. Hand them over or cancel them before deleting your account.",
+    );
+    expect(mapRpcError({ code: "JB029" }).message).toBe(
+      "You are the only admin. Make someone else an admin before deleting this account.",
+    );
+    expect(mapRpcError({ code: "JB030" }).message).toBe(
+      "You are in a live session. Delete your account after it ends.",
     );
   });
 

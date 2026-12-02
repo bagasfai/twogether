@@ -34,6 +34,9 @@
 //   JB026 session is not drilling, or not draft, scheduled or live
 //         (adjust_session_capacity)
 //   JB027 seat holder is in a scheduled or in-progress match (transfer_participation)
+//   JB028 account owns a draft, scheduled or live session (delete_account)
+//   JB029 account is the last admin (delete_account)
+//   JB030 account has an active registration in a live session (delete_account)
 
 export const RPC_CODE_MAP = {
   JB001: "registration_closed",
@@ -63,6 +66,9 @@ export const RPC_CODE_MAP = {
   JB025: "invalid_state",
   JB026: "invalid_state",
   JB027: "player_in_match",
+  JB028: "account_owns_sessions",
+  JB029: "account_last_admin",
+  JB030: "account_in_live_session",
 } as const;
 
 export type RpcErrorCode = Exclude<(typeof RPC_CODE_MAP)[keyof typeof RPC_CODE_MAP], "validation">;
@@ -93,6 +99,11 @@ const MESSAGES: Record<AppErrorCode, string> = {
   player_busy: "A player in this match is already in another active match.",
   player_in_match:
     "This player is in an active match. The seat can be handed over once the match ends or is cancelled.",
+  account_owns_sessions:
+    "You own upcoming sessions. Hand them over or cancel them before deleting your account.",
+  account_last_admin:
+    "You are the only admin. Make someone else an admin before deleting this account.",
+  account_in_live_session: "You are in a live session. Delete your account after it ends.",
   validation: "Please check the highlighted fields.",
   rate_limited: "Too many requests. Please try again later.",
   unknown: "Something went wrong. Please try again.",
