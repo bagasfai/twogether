@@ -66,7 +66,8 @@ export function DeleteAccountDialog({
       // Success redirects, which resolves to undefined instead of a result.
       if (!result || result.ok) return;
       if (result.code === "not_authenticated") {
-        router.replace("/?account=deleted");
+        router.replace("/");
+        router.refresh();
         return;
       }
       form.setError("root", { message: result.message });
