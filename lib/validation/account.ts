@@ -6,11 +6,11 @@ export const deleteAccountSchema = z.object({
 });
 
 export const adminDeleteMemberSchema = deleteAccountSchema.extend({
-  memberId: z.uuid(),
+  memberId: z.uuid().transform((id) => id.toLowerCase()),
 });
 
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
-export type AdminDeleteMemberInput = z.infer<typeof adminDeleteMemberSchema>;
+export type AdminDeleteMemberInput = z.input<typeof adminDeleteMemberSchema>;
 
 export function emailsMatch(typed: string, actual: string): boolean {
   return typed.trim().toLowerCase() === actual.trim().toLowerCase();

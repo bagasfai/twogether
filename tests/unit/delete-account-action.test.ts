@@ -18,8 +18,8 @@ vi.mock("@/lib/dal/user", () => ({ getCurrentUser: () => getCurrentUser() }));
 import { adminDeleteMember, deleteAccount } from "@/lib/actions/account";
 import { emailsMatch } from "@/lib/validation/account";
 
-const USER_ID = "11111111-1111-4111-8111-111111111111";
-const MEMBER_ID = "22222222-2222-4222-8222-222222222222";
+const USER_ID = "aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb";
+const MEMBER_ID = "cccccccc-2222-4222-8222-dddddddddddd";
 const PATHS = [`${USER_ID}/avatar.webp`];
 
 type RpcResult = { data: string[] | null; error: { code: string; message: string } | null };
@@ -223,6 +223,32 @@ describe("adminDeleteMember", () => {
     expect(res).toMatchObject({ ok: false, code: "not_authorized" });
     expect(m.rpc).not.toHaveBeenCalled();
     expect(m.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("refuses the admin's own id in uppercase without calling the RPC", async () => {
+    const m = makeClients();
+    const res = await adminDeleteMember({
+      memberId: USER_ID.toUpperCase(),
+      confirmEmail: "admin@x.com",
+      acknowledgeForfeit: true,
+    });
+    expect(res).toMatchObject({ ok: false, code: "not_authorized" });
+    expect(m.getUserById).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("passes a lowercased member id to every later call", async () => {
+    const m = makeClients();
+    const res = await adminDeleteMember({
+      memberId: MEMBER_ID.toUpperCase(),
+      confirmEmail: "member@x.com",
+      acknowledgeForfeit: true,
+    });
+    expect(res).toEqual({ ok: true, data: null });
+    expect(m.getUserById).toHaveBeenCalledWith(MEMBER_ID);
+    expect(m.rpc).toHaveBeenCalledWith("delete_account", { p_user_id: MEMBER_ID });
+    expect(m.deleteUser).toHaveBeenCalledWith(MEMBER_ID);
   });
 
   it("refuses a non-admin caller", async () => {
