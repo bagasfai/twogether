@@ -30,6 +30,7 @@ describe("mapRpcError", () => {
     ["JB024", "invalid_state"],
     ["JB025", "invalid_state"],
     ["JB026", "invalid_state"],
+    ["JB027", "player_in_match"],
   ] as const;
 
   it.each(cases)("maps %s to %s", (pgCode, appCode) => {
@@ -49,6 +50,12 @@ describe("mapRpcError", () => {
       expect(messageForCode(mapped.code).length).toBeGreaterThan(0);
       expect(mapped.message).toBe(messageForCode("invalid_state"));
     }
+  });
+
+  it("explains a blocked hand-over without telling a member to cancel a match", () => {
+    expect(mapRpcError({ code: "JB027" }).message).toBe(
+      "This player is in an active match. The seat can be handed over once the match ends or is cancelled.",
+    );
   });
 
   it("does not leak the raw database message for an internal failure", () => {

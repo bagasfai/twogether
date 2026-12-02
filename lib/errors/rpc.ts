@@ -33,6 +33,7 @@
 //   JB025 a court that would be removed is not idle (adjust_session_capacity)
 //   JB026 session is not drilling, or not draft, scheduled or live
 //         (adjust_session_capacity)
+//   JB027 seat holder is in a scheduled or in-progress match (transfer_participation)
 
 export const RPC_CODE_MAP = {
   JB001: "registration_closed",
@@ -61,6 +62,7 @@ export const RPC_CODE_MAP = {
   JB024: "invalid_state",
   JB025: "invalid_state",
   JB026: "invalid_state",
+  JB027: "player_in_match",
 } as const;
 
 export type RpcErrorCode = Exclude<(typeof RPC_CODE_MAP)[keyof typeof RPC_CODE_MAP], "validation">;
@@ -89,6 +91,8 @@ const MESSAGES: Record<AppErrorCode, string> = {
   invalid_upload: "That photo could not be added. Please try again.",
   invalid_state: "This has already changed. Reload and try again.",
   player_busy: "A player in this match is already in another active match.",
+  player_in_match:
+    "This player is in an active match. The seat can be handed over once the match ends or is cancelled.",
   validation: "Please check the highlighted fields.",
   rate_limited: "Too many requests. Please try again later.",
   unknown: "Something went wrong. Please try again.",
