@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Proves the drilling RPCs hold under concurrency. Three scenarios run in every
-# round, on their own sessions, released by one barrier:
+# Proves the drilling RPCs hold under concurrency. Scenarios A-C run in every
+# round, on their own sessions, released by one barrier; D runs once after them:
 #   A  two simultaneous transfers of the same seat to different members: exactly
 #      one wins, the loser gets JB022 (seat no longer confirmed), the confirmed
 #      count is unchanged and replaced_by points at the winner's row.
@@ -10,6 +10,9 @@
 #   C  a capacity raise (1 -> 2 coaches) racing a registration and a cancellation
 #      with a long waitlist: confirmed never exceeds max_participants, the seats
 #      go to the waitlist in order, and the new registrant queues behind it.
+#   D  a non-host calling transfer / capacity while the session lock is held
+#      fails fast with JB007, never queues (lock_timeout 200ms, so a call that
+#      waited on the lock would end in 55P03 instead).
 # Any 40P01 (deadlock) or 40001 (serialization failure) fails the run: the RPCs
 # take pg_advisory_xact_lock(session_lock_key) and must never produce either.
 # Requires a running local stack (npx supabase start).
@@ -237,10 +240,50 @@ for r in $(seq 1 "$ROUNDS"); do
   rm -f "$TMPDIR"/r${r}_*.out
 done
 
+# --- scenario D: authorization runs before the session advisory lock ---
+setup_round 1
+D_SID=$(sid 1 A)
+D_SEAT=$(psql "$DB_URL" -At -c "select id from participants where session_id='$D_SID' and user_id='$(uid 1 1)'")
+D_OUTSIDER=$(uid 1 9)
+psql "$DB_URL" -q -At > "$TMPDIR/d_holder.out" 2>&1 <<SQL &
+begin;
+select pg_advisory_xact_lock(public.session_lock_key('$D_SID'));
+select pg_sleep(3);
+commit;
+SQL
+HOLDER_PID=$!
+sleep 0.5
+D_HELD=$(psql "$DB_URL" -At -c "select count(*) from pg_locks
+  where locktype = 'advisory' and granted and objsubid = 1
+    and ((classid::bigint << 32) | objid::bigint) = public.session_lock_key('$D_SID')")
+[ "$D_HELD" -ge 1 ] || { echo "FAIL: scenario D: holder did not take the session lock"; fail=1; }
+for d in transfer capacity; do
+  case "$d" in
+    transfer) stmt="select public.transfer_participation('$D_SEAT', '$(uid 1 2)');" ;;
+    capacity) stmt="select public.adjust_session_capacity('$D_SID', 2);" ;;
+  esac
+  psql "$DB_URL" -q -At > "$TMPDIR/d_${d}.out" 2>&1 <<SQL || true
+\set VERBOSITY verbose
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"$D_OUTSIDER","role":"authenticated"}';
+set local lock_timeout = '200ms';
+$stmt
+commit;
+SQL
+  if ! grep -q "JB007" "$TMPDIR/d_${d}.out" || grep -qE "55P03|lock timeout" "$TMPDIR/d_${d}.out"; then
+    echo "FAIL: scenario D ($d): want JB007 without waiting on the session lock, got:"
+    sed 's/^/  /' "$TMPDIR/d_${d}.out"
+    fail=1
+  fi
+done
+wait "$HOLDER_PID"
+drop_round
+
 echo "INFO: barrier spread max ${max_spread}ms across $total_arrivals arrivals (threshold ${ARRIVAL_SPREAD_THRESHOLD_MS}ms)"
 echo "INFO: scenario A winners: target1=$a_wins_t1 target2=$a_wins_t2"
 
 if [ "$fail" = 0 ]; then
-  echo "PASS: $ROUNDS rounds x 3 scenarios (A transfer vs transfer, B transfer vs registration, C raise vs registration vs cancel), no deadlock, no serialization failure, invariants held every round"
+  echo "PASS: $ROUNDS rounds x 3 scenarios (A transfer vs transfer, B transfer vs registration, C raise vs registration vs cancel) + scenario D (non-host fails fast with JB007 while the session lock is held), 4 scenarios, no deadlock, no serialization failure, invariants held every round"
 fi
 exit "$fail"

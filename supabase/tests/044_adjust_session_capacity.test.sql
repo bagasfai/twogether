@@ -286,7 +286,7 @@ select throws_ok(
   'JB011', null, 'null_coach_count_gets_JB011');
 select throws_ok(
   $$ select public.adjust_session_capacity(gen_random_uuid(), 2) $$,
-  'JB008', null, 'unknown_session_gets_JB008');
+  'JB007', null, 'unknown_session_non_admin_gets_JB007');
 
 -- ======== non-host ========
 set local request.jwt.claims = '{"sub":"00000002-0044-0044-0044-000000000000","role":"authenticated"}';
