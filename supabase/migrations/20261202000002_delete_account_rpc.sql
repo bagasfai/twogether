@@ -7,7 +7,7 @@
 -- Authorization runs before any lock (20261130000001_pre_lock_authorization).
 -- The blockers raise before anything changes: JB028 owner of a draft,
 -- scheduled or live session; JB029 last admin; JB030 active registration in a
--- live session.
+-- live session. JB031 means the account changed mid-delete; retry.
 --
 -- Lock order: every session advisory lock first, in ascending session id
 -- order, then the membership rows, the same order as register_for_session.
@@ -17,6 +17,17 @@
 -- member, a host cancel. After the locks the live check runs again: a session
 -- started between the blocker check and the lock is not cancelled from under
 -- the players.
+--
+-- The admin rows are locked FOR UPDATE (in id order) before the last-admin
+-- check, and the target is demoted to member in the same transaction, so two
+-- admin deletes, or a delete racing setUserRole, cannot both pass JB029, and a
+-- retry after a failed auth delete no longer counts the target as an admin.
+--
+-- The set of sessions to lock is read without a lock. A registration that
+-- commits in a session outside that set after the read is caught by a
+-- re-check after the cancels: any active own or guest row left in a draft or
+-- scheduled session raises JB031 and the whole call rolls back; the caller
+-- retries. No session outside the ascending set is locked.
 --
 -- A second call for the same user (the auth delete failed after the first
 -- call committed) finds nothing to cancel or detach and returns the same
@@ -58,10 +69,17 @@ begin
       using errcode = 'JB028';
   end if;
 
+  perform 1 from public.profiles where role = 'admin' order by id for update;
+
   if exists (select 1 from public.profiles where id = p_user_id and role = 'admin')
      and not exists (select 1 from public.profiles where role = 'admin' and id <> p_user_id) then
     raise exception 'account is the last admin' using errcode = 'JB029';
   end if;
+
+  update public.profiles
+     set role = 'member'
+   where id = p_user_id
+     and role = 'admin';
 
   if exists (
     select 1
@@ -112,6 +130,19 @@ begin
      and p.status in ('confirmed', 'waiting_list')
      and (p.user_id = p_user_id
           or (p.user_id is null and p.registered_by = p_user_id));
+
+  if exists (
+    select 1
+      from public.participants p
+      join public.sessions s on s.id = p.session_id
+     where p.status in ('confirmed', 'waiting_list')
+       and s.status in ('draft', 'scheduled')
+       and (p.user_id = p_user_id
+            or (p.user_id is null and p.registered_by = p_user_id))
+  ) then
+    raise exception 'account gained an upcoming registration while being deleted'
+      using errcode = 'JB031';
+  end if;
 
   update public.memberships
      set cancelled_at = now()

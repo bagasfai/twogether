@@ -34,6 +34,7 @@ describe("mapRpcError", () => {
     ["JB028", "account_owns_sessions"],
     ["JB029", "account_last_admin"],
     ["JB030", "account_in_live_session"],
+    ["JB031", "account_deletion_retry"],
   ] as const;
 
   it.each(cases)("maps %s to %s", (pgCode, appCode) => {
@@ -70,6 +71,9 @@ describe("mapRpcError", () => {
     );
     expect(mapRpcError({ code: "JB030" }).message).toBe(
       "You are in a live session. Delete your account after it ends.",
+    );
+    expect(mapRpcError({ code: "JB031" }).message).toBe(
+      "Your account changed while it was being deleted. Try again.",
     );
   });
 

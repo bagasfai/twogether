@@ -4,14 +4,15 @@
 -- JWT, and assertions `reset role` first so RLS does not hide rows.
 
 begin;
-select plan(38);
+select plan(52);
 
 -- Users: 01 host H; 02 host H2; 03 admin A; 04 member M; 05 W; 06 X;
--- 07 live player L; 08 outsider O; 09 member N; 10 Y; 11 Z.
+-- 07 live player L; 08 outsider O; 09 member N; 10 Y; 11 Z; 12 and 13 admins
+-- promoted later; 14 member R (late registration).
 insert into auth.users (id, email)
 select ('000000' || lpad(n::text, 2, '0') || '-0064-0064-0064-000000000000')::uuid,
        'u' || n || '-064@test.local'
-  from generate_series(1, 11) n;
+  from generate_series(1, 14) n;
 
 update public.profiles set role = 'member' where role = 'admin';
 update public.profiles set role = 'host'
@@ -41,7 +42,11 @@ select s.id::uuid, 'S', s.starts, s.starts + interval '2 hours', 'GOR', s.max_p,
     ('a6400006-0064-0000-0000-000000000000', now() - interval '1 hour', 4,
      '00000001-0064-0064-0064-000000000000', 'live'),
     ('a6400007-0064-0000-0000-000000000000', now() - interval '3 days', 4,
-     '00000002-0064-0064-0064-000000000000', 'completed')
+     '00000002-0064-0064-0064-000000000000', 'completed'),
+    ('a6400008-0064-0000-0000-000000000000', now() + interval '3 days', 4,
+     '00000001-0064-0064-0064-000000000000', 'scheduled'),
+    ('a6400009-0064-0000-0000-000000000000', now() + interval '4 days', 4,
+     '00000001-0064-0064-0064-000000000000', 'scheduled')
   ) as s(id, starts, max_p, owner, status);
 
 insert into public.session_hosts (session_id, user_id, role)
@@ -61,7 +66,9 @@ insert into public.participants (id, session_id, user_id, status, registered_at)
   ('b6400203-0064-0000-0000-000000000000', 'a6400002-0064-0000-0000-000000000000',
    '00000011-0064-0064-0064-000000000000', 'waiting_list', now() - interval '3 hours'),
   ('b6400601-0064-0000-0000-000000000000', 'a6400006-0064-0000-0000-000000000000',
-   '00000007-0064-0064-0064-000000000000', 'confirmed', now() - interval '2 days');
+   '00000007-0064-0064-0064-000000000000', 'confirmed', now() - interval '2 days'),
+  ('b6400801-0064-0000-0000-000000000000', 'a6400008-0064-0000-0000-000000000000',
+   '00000014-0064-0064-0064-000000000000', 'confirmed', now() - interval '2 days');
 insert into public.participants (id, session_id, user_id, guest_name, registered_by, status, registered_at) values
   ('b6400104-0064-0000-0000-000000000000', 'a6400001-0064-0000-0000-000000000000',
    null, 'Guest', '00000004-0064-0064-0064-000000000000', 'waiting_list', now() - interval '2 hours');
@@ -194,6 +201,74 @@ select throws_ok(
 reset role;
 select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'live_blocker_changes_nothing');
 
+-- ======== registration that lands after the lock set was read ========
+
+-- The lock-set read and the cancel cannot be interleaved with a second
+-- session in pgTAP. A trigger stands in for the concurrent registration: when
+-- R's S8 seat is cancelled it inserts an active row for R in S9, a session the
+-- lock-set read did not see. The re-check after the cancels must find it.
+
+create function pg_temp.late_own_registration()
+returns trigger
+language plpgsql
+as $$
+begin
+  insert into public.participants (session_id, user_id, status, registered_at)
+  values ('a6400009-0064-0000-0000-000000000000', '00000014-0064-0064-0064-000000000000',
+          'confirmed', clock_timestamp());
+  return null;
+end;
+$$;
+
+create function pg_temp.late_guest_registration()
+returns trigger
+language plpgsql
+as $$
+begin
+  insert into public.participants (session_id, guest_name, registered_by, status, registered_at)
+  values ('a6400009-0064-0000-0000-000000000000', 'Late guest',
+          '00000014-0064-0064-0064-000000000000', 'waiting_list', clock_timestamp());
+  return null;
+end;
+$$;
+
+create trigger zz_late_registration
+after update on public.participants
+for each row
+when (new.id = 'b6400801-0064-0000-0000-000000000000' and new.status = 'cancelled')
+execute function pg_temp.late_own_registration();
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000014-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000014-0064-0064-0064-000000000000') $$,
+  'JB031', null, 'late_own_registration_raises_JB031');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'late_own_registration_changes_nothing');
+select is(
+  (select count(*)::int from public.participants where session_id = 'a6400009-0064-0000-0000-000000000000'),
+  0, 'late_own_registration_rolled_back');
+
+drop trigger zz_late_registration on public.participants;
+create trigger zz_late_registration
+after update on public.participants
+for each row
+when (new.id = 'b6400801-0064-0000-0000-000000000000' and new.status = 'cancelled')
+execute function pg_temp.late_guest_registration();
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000014-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000014-0064-0064-0064-000000000000') $$,
+  'JB031', null, 'late_guest_registration_raises_JB031');
+reset role;
+select is(pg_temp.fixture_state(), (select state from pg_temp.before), 'late_guest_registration_changes_nothing');
+select is(
+  (select count(*)::int from public.participants where session_id = 'a6400009-0064-0000-0000-000000000000'),
+  0, 'late_guest_registration_rolled_back');
+
+drop trigger zz_late_registration on public.participants;
+
 -- ======== member self-delete ========
 
 set local role authenticated;
@@ -303,6 +378,54 @@ select ok(
   not exists (select 1 from public.session_hosts
                where user_id = '00000002-0064-0064-0064-000000000000'),
   'upcoming_cohost_row_removed');
+
+-- ======== admin deletes and the last-admin lock ========
+
+set local request.jwt.claims = '';
+update public.profiles set role = 'admin'
+ where id in ('00000012-0064-0064-0064-000000000000', '00000013-0064-0064-0064-000000000000');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select is(
+  public.delete_account('00000012-0064-0064-0064-000000000000'),
+  '{}'::text[],
+  'admin_deletes_another_admin');
+reset role;
+select is(
+  (select role::text from public.profiles where id = '00000012-0064-0064-0064-000000000000'),
+  'member', 'deleted_admin_demoted');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select is(
+  public.delete_account('00000012-0064-0064-0064-000000000000'),
+  '{}'::text[],
+  'admin_delete_retry_succeeds');
+reset role;
+select is(
+  (select role::text from public.profiles where id = '00000012-0064-0064-0064-000000000000'),
+  'member', 'admin_delete_retry_keeps_member_role');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000013-0064-0064-0064-000000000000","role":"authenticated"}';
+select lives_ok(
+  $$ select public.delete_account('00000013-0064-0064-0064-000000000000') $$,
+  'admin_self_delete_with_another_admin_left');
+reset role;
+select is(
+  (select role::text from public.profiles where id = '00000013-0064-0064-0064-000000000000'),
+  'member', 'admin_self_delete_demotes');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000003-0064-0064-0064-000000000000') $$,
+  'JB029', null, 'remaining_admin_is_last_admin_again');
+reset role;
+select is(
+  (select role::text from public.profiles where id = '00000003-0064-0064-0064-000000000000'),
+  'admin', 'last_admin_blocker_keeps_admin_role');
 
 -- ======== auth delete leaves no reference ========
 

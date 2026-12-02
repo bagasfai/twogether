@@ -37,6 +37,8 @@
 //   JB028 account owns a draft, scheduled or live session (delete_account)
 //   JB029 account is the last admin (delete_account)
 //   JB030 account has an active registration in a live session (delete_account)
+//   JB031 account gained an upcoming registration while it was being deleted
+//         (delete_account); retry
 
 export const RPC_CODE_MAP = {
   JB001: "registration_closed",
@@ -69,6 +71,7 @@ export const RPC_CODE_MAP = {
   JB028: "account_owns_sessions",
   JB029: "account_last_admin",
   JB030: "account_in_live_session",
+  JB031: "account_deletion_retry",
 } as const;
 
 export type RpcErrorCode = Exclude<(typeof RPC_CODE_MAP)[keyof typeof RPC_CODE_MAP], "validation">;
@@ -104,6 +107,7 @@ const MESSAGES: Record<AppErrorCode, string> = {
   account_last_admin:
     "You are the only admin. Make someone else an admin before deleting this account.",
   account_in_live_session: "You are in a live session. Delete your account after it ends.",
+  account_deletion_retry: "Your account changed while it was being deleted. Try again.",
   validation: "Please check the highlighted fields.",
   rate_limited: "Too many requests. Please try again later.",
   unknown: "Something went wrong. Please try again.",
