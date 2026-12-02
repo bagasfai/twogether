@@ -301,14 +301,31 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   it needs a product ruling.
 - A host un-cancel of a handed-over row clears `replaced_by` and `paid_by_user_id` and can put
   the session one over capacity (host override; nothing enforces confirmed <= max).
-- `transfer_participation` and `adjust_session_capacity` authorize after taking the advisory
-  lock, so any authenticated user can queue on a session's lock; checking `is_session_host`
-  first (as `host_add_participant` does) would avoid it. `adjust_session_capacity` also locks the
-  session row before the advisory-lock-first cancel/start paths (same class as the first item).
-- A host can transfer a checked-in player who is in a scheduled or in-progress match; there is
-  no `JB017`-style guard (host override).
-- `adjust_session_capacity` and `updateSession` do not revalidate the public `/sessions/[id]`
-  page that shows `maxParticipants`.
+- **Resolved (`20261130000001_pre_lock_authorization.sql`, covered by
+  `061_pre_lock_authorization.test.sql` and scenario D in `scripts/test-concurrent-drilling.sh`):
+  both functions authorize before `pg_advisory_xact_lock`, so an unauthorized caller fails fast
+  with `JB007` and never queues.** A non-admin on a missing session now gets `JB007` instead of
+  `JB008`. Was: `transfer_participation` and `adjust_session_capacity` authorized after taking
+  the advisory lock, so any authenticated user could queue on a session's lock. The entry also
+  said `adjust_session_capacity` locks the session row before the advisory lock; that was wrong.
+  It already took the advisory lock first and the row second, the same order as `start_session`,
+  so its lock order is unchanged.
+- **Resolved (`20261130000002_transfer_active_match_guard.sql`, covered by
+  `062_transfer_active_match_guard.test.sql`): `transfer_participation` raises `JB027` when the
+  seat holder is in a `scheduled` or `in_progress` match, for hosts and members alike.** The app
+  maps it to `player_in_match` with its own message, worded for hosts and members alike. Hosts
+  cancel or complete the match first.
+  Was: a host could transfer a checked-in player who was in a scheduled or in-progress match,
+  leaving a cancelled player in a live match.
+- **Resolved (`lib/sessions/revalidate.ts`, covered by `tests/unit/session-revalidate.test.ts`):
+  every session action that changes what the public pages show revalidates the `[locale]` home
+  page (upcoming session cards), list and `[id]` detail patterns.** Was: `adjust_session_capacity` and `updateSession` did not
+  revalidate the public `/sessions/[id]` page that shows `maxParticipants`; `updateSession`,
+  `cancelSession` and `closeSession` revalidated only the literal `/sessions`, which reaches the
+  default-locale list and never the detail page.
+- A host cancel through `host_set_participant_status` can cancel a player who is in a
+  scheduled or in-progress match; there is no guard like `JB027` on that path, so the cancelled
+  player stays in the match.
 
 ## Test isolation
 
