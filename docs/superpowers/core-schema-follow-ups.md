@@ -380,3 +380,16 @@ on a deadlock and on removing both locks.
   `supabase start` (`scripts/ci/disable-send-email-hook.sh`), so signup and password-reset
   mail through Resend are verified only by hand. Check them after any change to
   `supabase/functions/send-email/` or its templates.
+
+## From account deletion
+
+- The `profiles_delete_admin` policy still exists but is unused: admins delete members through `delete_account` and `auth.admin.deleteUser`, never a direct `delete from profiles`.
+- No deletion confirmation email is sent, to the member or to the admin who deleted them.
+- No grace period: deletion is immediate and irreversible. There is no soft-delete window to undo it.
+- `report_members` membership columns are a snapshot of currently active memberships. A membership forfeited by account deletion drops out of plan price, quota and active totals (user decision). `attended_count` stays equal through the "Former members" row.
+- Two concurrent `setUserRole` calls (admins demoting each other) can still leave zero admins. `delete_account` locks admin rows `for no key update` and demotes the target, but `setUserRole` takes no admin-set lock (pre-existing).
+- The "Former host" label has no render site yet: no page renders session host names. Add it when host names are first shown.
+- Former-member rows still show the player-attributes editor in the roster. Editing fails safely (the `guest_attributes` trigger raises 23514 and the UI shows a toast). Hide the editor for anonymized rows.
+- The public roster (`registered-participants.tsx`) now receives the English "Unnamed player" / "Former member" strings from the DAL instead of the i18n `t("unnamed")`.
+- A guest row the member registers after `delete_account`'s `JB031` re-check (or between the RPC commit and `deleteUser`) survives as a named guest with `registered_by` null.
+- Supabase Cloud: `delete_account` updates `storage.objects` owner and owner_id. Verified locally (postgres has UPDATE and BYPASSRLS), not verified on Cloud.
