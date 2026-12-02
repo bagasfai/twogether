@@ -32,7 +32,7 @@ export async function getMatcherInput(sessionId: string): Promise<MatcherInput |
   const [roster, busy, games, attributes, courts, matches] = await Promise.all([
     supabase
       .from("participants")
-      .select("id, guest_name, profiles!participants_user_id_fkey(full_name)")
+      .select("id, guest_name, anonymized_at, profiles!participants_user_id_fkey(full_name)")
       .eq("session_id", sessionId)
       .eq("status", "confirmed")
       .not("checked_in_at", "is", null),

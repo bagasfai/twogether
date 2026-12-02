@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal/user";
 import type { Database } from "@/types/supabase";
+import { participantDisplayName } from "@/lib/participants/display-name";
 
 export type MatchStatus = Database["public"]["Enums"]["match_status"];
 
@@ -34,7 +35,7 @@ export async function listMatches(sessionId: string): Promise<MatchEntry[]> {
     .select(
       `id, court_id, status, started_at, completed_at,
        courts(court_number),
-       match_players(team, participants(id, guest_name, profiles!participants_user_id_fkey(full_name, avatar_url)))`,
+       match_players(team, participants(id, guest_name, anonymized_at, profiles!participants_user_id_fkey(full_name, avatar_url)))`,
     )
     .eq("session_id", sessionId)
     .order("created_at", { ascending: true });
@@ -48,7 +49,11 @@ export async function listMatches(sessionId: string): Promise<MatchEntry[]> {
     for (const mp of row.match_players) {
       const player: MatchPlayer = {
         participantId: mp.participants.id,
-        fullName: mp.participants.profiles?.full_name ?? mp.participants.guest_name,
+        fullName: participantDisplayName({
+          fullName: mp.participants.profiles?.full_name ?? null,
+          guestName: mp.participants.guest_name,
+          anonymizedAt: mp.participants.anonymized_at,
+        }),
         avatarUrl: mp.participants.profiles?.avatar_url ?? null,
       };
       (mp.team === 1 ? team1 : team2).push(player);

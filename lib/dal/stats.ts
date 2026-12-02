@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal/user";
 import { assignRanks, displayName } from "@/lib/stats";
+import { isFormerMember, participantDisplayName } from "@/lib/participants/display-name";
 
 export type SessionLeaderboardRow = {
   participantId: string;
@@ -43,7 +44,7 @@ export async function getSessionLeaderboard(
   const ids = counts.flatMap((c) => (c.participant_id ? [c.participant_id] : []));
   const { data: people, error: peopleError } = await supabase
     .from("participants")
-    .select("id, guest_name, profiles!participants_user_id_fkey(full_name, avatar_url)")
+    .select("id, guest_name, anonymized_at, profiles!participants_user_id_fkey(full_name, avatar_url)")
     .in("id", ids);
   if (peopleError) throw peopleError;
 
@@ -56,7 +57,11 @@ export async function getSessionLeaderboard(
     return [
       {
         participantId: c.participant_id,
-        name: isGuest ? displayName(person.guest_name) : displayName(person.profiles?.full_name ?? null),
+        name: isFormerMember({ anonymizedAt: person.anonymized_at })
+          ? participantDisplayName({ fullName: null, guestName: null, anonymizedAt: person.anonymized_at })
+          : isGuest
+            ? displayName(person.guest_name)
+            : displayName(person.profiles?.full_name ?? null),
         isGuest,
         avatarUrl: isGuest ? null : (person.profiles?.avatar_url ?? null),
         gamesPlayed: c.games_played ?? 0,
