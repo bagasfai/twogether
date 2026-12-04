@@ -11,6 +11,7 @@ const EXPORT_KEYS = [
   "guests_registered",
   "matches",
   "memberships",
+  "series",
   "gallery_uploads",
 ];
 
