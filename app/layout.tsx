@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Figtree, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
+import { THEME_COLOR } from "@/lib/pwa/theme";
 import { getSiteUrl } from "@/lib/seo/urls";
 import "./globals.css";
 
@@ -32,10 +33,19 @@ export const metadata: Metadata = {
   ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
   title: "Jakbar Twogether",
   description: "Badminton community operations platform",
+  appleWebApp: {
+    capable: true,
+    title: "Twogether",
+    statusBarStyle: "default",
+  },
   openGraph: {
     siteName: "Jakbar Twogether",
     images: [{ url: "/brand/jakbar-twogether.jpeg", width: 640, height: 640, alt: "Jakbar Twogether" }],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: THEME_COLOR,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
