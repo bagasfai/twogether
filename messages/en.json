@@ -260,5 +260,12 @@
   },
   "accountDeleted": {
     "message": "Your account has been deleted."
+  },
+  "pwa": {
+    "installTitle": "Install Jakbar Twogether",
+    "installBody": "Open it from your home screen, like an app.",
+    "installAction": "Install",
+    "iosBody": "Tap Share, then Add to Home Screen.",
+    "dismiss": "Dismiss"
   }
 }

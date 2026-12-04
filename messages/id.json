@@ -260,5 +260,12 @@
   },
   "accountDeleted": {
     "message": "Akunmu sudah dihapus."
+  },
+  "pwa": {
+    "installTitle": "Pasang Jakbar Twogether",
+    "installBody": "Buka dari layar utama, seperti aplikasi.",
+    "installAction": "Pasang",
+    "iosBody": "Ketuk Bagikan, lalu Tambah ke Layar Utama.",
+    "dismiss": "Tutup"
   }
 }
