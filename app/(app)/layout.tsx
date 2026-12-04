@@ -8,6 +8,7 @@ import { SkipLink } from "@/components/skip-link";
 import { appNavItems } from "@/lib/nav/app-nav-items";
 import { NavLinks } from "@/components/nav/nav-links";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { InstallBannerSlot } from "@/components/pwa/install-banner-slot";
 
 // LayoutProps<"/"> would be wrong here even though it type-checks: Next's
 // typegen only emits a route literal for a layout.tsx that sits directly on
@@ -82,6 +83,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           />
         </div>
       </header>
+      <InstallBannerSlot />
       <main id="main" className="flex-1 p-4 sm:p-6">{children}</main>
     </div>
   );
