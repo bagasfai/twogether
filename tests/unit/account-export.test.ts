@@ -102,6 +102,15 @@ beforeEach(() => {
       { id: "ms1", user_id: ME, membership_usages: [{ id: "u1" }] },
       { id: "ms2", user_id: OTHER, membership_usages: [{ id: "u2" }] },
     ],
+    series_hosts: [
+      {
+        user_id: ME,
+        role: "owner",
+        added_at: "2026-03-01",
+        series: { title: "Tuesday Smash", weekday: 2, status: "active" },
+      },
+      { user_id: OTHER, role: "owner", added_at: "2026-03-02", series: { title: "Other Series" } },
+    ],
     gallery_photos: [
       { id: "ph1", uploaded_by: ME, storage_path: "a/1.webp", status: "approved" },
       { id: "ph2", uploaded_by: OTHER, storage_path: "a/2.webp", status: "approved" },
@@ -120,7 +129,7 @@ afterEach(() => {
 });
 
 describe("buildAccountExport", () => {
-  it("has exactly the nine top-level keys", async () => {
+  it("has exactly the ten top-level keys", async () => {
     const out = await buildAccountExport(ME);
     expect(Object.keys(out).sort()).toEqual(
       [
@@ -132,6 +141,7 @@ describe("buildAccountExport", () => {
         "participations",
         "private",
         "profile",
+        "series",
         "skill_level",
       ].sort(),
     );
@@ -147,6 +157,13 @@ describe("buildAccountExport", () => {
     expect(out.matches.map((r) => r.match_id)).toEqual(["m1"]);
     expect(out.memberships.map((r) => r.id)).toEqual(["ms1"]);
     expect(out.gallery_uploads.map((r) => r.id)).toEqual(["ph1"]);
+    expect(out.series).toHaveLength(1);
+    expect(out.series[0]).toMatchObject({
+      role: "owner",
+      added_at: "2026-03-01",
+      series: { title: "Tuesday Smash", weekday: 2, status: "active" },
+    });
+    expect(JSON.stringify(out)).not.toContain("Other Series");
     expect(JSON.stringify(out)).not.toContain("0822");
     expect(JSON.stringify(out)).not.toContain("Guest B");
   });
@@ -157,6 +174,20 @@ describe("buildAccountExport", () => {
     expect(JSON.stringify(out.skill_level)).not.toContain("beginner");
     expect(serviceTables).toEqual(["member_levels"]);
     expect(userTables).not.toContain("member_levels");
+  });
+});
+
+describe("buildAccountExport series", () => {
+  it("queries series_hosts joined to session_series filtered by the caller", async () => {
+    const out = await buildAccountExport(ME);
+    expect(userTables).toContain("series_hosts");
+    expect(out.series).toHaveLength(1);
+  });
+
+  it("an admin exporting their own account sees only their own series rows", async () => {
+    userData.profiles = [{ id: ME, full_name: "Me", avatar_url: null, email_reminders: true, role: "admin" }];
+    const out = await buildAccountExport(ME);
+    expect(out.series.map((r) => (r.series as { title: string }).title)).toEqual(["Tuesday Smash"]);
   });
 });
 

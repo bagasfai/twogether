@@ -23,6 +23,7 @@ export type AccountExport = {
   guests_registered: Record<string, unknown>[];
   matches: Record<string, unknown>[];
   memberships: Record<string, unknown>[];
+  series: Record<string, unknown>[];
   gallery_uploads: Record<string, unknown>[];
 };
 
@@ -44,7 +45,7 @@ export async function buildAccountExport(userId: string): Promise<AccountExport>
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [profile, priv, participations, guests, memberships, photos] = await Promise.all([
+  const [profile, priv, participations, guests, memberships, seriesHosts, photos] = await Promise.all([
     supabase
       .from("profiles")
       .select("full_name, avatar_url, email_reminders, role")
@@ -69,6 +70,13 @@ export async function buildAccountExport(userId: string): Promise<AccountExport>
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("series_hosts")
+      .select(
+        "user_id, role, added_at, series:session_series(title, weekday, start_time, end_time, location, price, max_participants, status, first_date, ends_on)",
+      )
+      .eq("user_id", userId)
+      .order("added_at", { ascending: true }),
     supabase
       .from("gallery_photos")
       .select("id, gallery_id, storage_path, caption, status, created_at, reviewed_at")
@@ -121,6 +129,7 @@ export async function buildAccountExport(userId: string): Promise<AccountExport>
     guests_registered: must(guests, "guests") ?? [],
     matches: matchRows,
     memberships: must(memberships, "memberships") ?? [],
+    series: (must(seriesHosts, "series") ?? []).map(({ role, added_at, series }) => ({ role, added_at, series })),
     gallery_uploads: (must(photos, "gallery uploads") ?? []).map((p) => ({
       id: p.id,
       gallery_id: p.gallery_id,

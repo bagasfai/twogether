@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export function DeleteAccountDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [forfeitRequired, setForfeitRequired] = useState(false);
+  const [ownsSeries, setOwnsSeries] = useState(false);
   const showForfeit = membership !== null || forfeitRequired;
   const [pending, startTransition] = useTransition();
   const form = useForm<DeleteAccountInput>({
@@ -69,6 +71,7 @@ export function DeleteAccountDialog({
     if (!next) {
       form.reset();
       setForfeitRequired(false);
+      setOwnsSeries(false);
       if (admin) setEmailState({ status: "idle" });
       return;
     }
@@ -102,6 +105,7 @@ export function DeleteAccountDialog({
         form.setError("acknowledgeForfeit", { message: forfeitError });
         return;
       }
+      setOwnsSeries(result.code === "account_owns_series");
       form.setError("root", { message: result.message });
     });
   });
@@ -187,6 +191,14 @@ export function DeleteAccountDialog({
             {form.formState.errors.root ? (
               <p role="alert" className="text-sm text-destructive">
                 {form.formState.errors.root.message}
+                {ownsSeries ? (
+                  <>
+                    {" "}
+                    <Link href="/series" className="underline underline-offset-4">
+                      Manage series
+                    </Link>
+                  </>
+                ) : null}
               </p>
             ) : null}
             <DialogFooter className="gap-2">

@@ -35,6 +35,11 @@ describe("mapRpcError", () => {
     ["JB029", "account_last_admin"],
     ["JB030", "account_in_live_session"],
     ["JB031", "account_deletion_retry"],
+    ["JB032", "account_owns_series"],
+    ["JB033", "invalid_state"],
+    ["JB034", "invalid_state"],
+    ["JB035", "invalid_state"],
+    ["JB036", "validation"],
   ] as const;
 
   it.each(cases)("maps %s to %s", (pgCode, appCode) => {
@@ -75,6 +80,25 @@ describe("mapRpcError", () => {
     expect(mapRpcError({ code: "JB031" }).message).toBe(
       "Your account changed while it was being deleted. Try again.",
     );
+  });
+
+  it("tells a series owner to stop or transfer the series", () => {
+    expect(mapRpcError({ code: "JB032" }).message).toBe(
+      "You own a recurring series. Stop it or transfer it to a co-host before deleting your account.",
+    );
+  });
+
+  it("maps JB033-JB035 to invalid_state and JB036 to validation with their messages", () => {
+    for (const pgCode of ["JB033", "JB034", "JB035"]) {
+      expect(mapRpcError({ code: pgCode, message: "internal wording" })).toMatchObject({
+        code: "invalid_state",
+        message: messageForCode("invalid_state"),
+      });
+    }
+    expect(mapRpcError({ code: "JB036" })).toMatchObject({
+      code: "validation",
+      message: messageForCode("validation"),
+    });
   });
 
   it("does not leak the raw database message for an internal failure", () => {

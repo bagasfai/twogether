@@ -187,6 +187,19 @@ describe("deleteAccount", () => {
     expect(m.deleteUser).toHaveBeenCalledWith(USER_ID);
   });
 
+  it("maps JB032 to account_owns_series with the series message and does not retry", async () => {
+    const m = makeClients({ rpcResults: [jb("JB032")] });
+    const res = await deleteAccount({ confirmEmail: "me@x.com", acknowledgeForfeit: false });
+    expect(res).toEqual({
+      ok: false,
+      code: "account_owns_series",
+      message: "You own a recurring series. Stop it or transfer it to a co-host before deleting your account.",
+    });
+    expect(m.rpc).toHaveBeenCalledTimes(1);
+    expect(m.remove).not.toHaveBeenCalled();
+    expect(m.deleteUser).not.toHaveBeenCalled();
+  });
+
   it("gives up after three JB031 failures", async () => {
     const m = makeClients({ rpcResults: [jb("JB031")] });
     const res = await deleteAccount({ confirmEmail: "me@x.com", acknowledgeForfeit: false });

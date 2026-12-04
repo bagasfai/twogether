@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireHost } from "@/lib/dal/user";
 import { getHostSession } from "@/lib/dal/sessions";
@@ -80,6 +81,11 @@ export default async function ManageSessionPage({ params }: PageProps<"/sessions
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-1">
           <PageTitle description={`${formatDateTime(session.startsAt)} · ${session.location}`}>{session.title}</PageTitle>
+          {session.seriesId && session.seriesTitle !== null ? (
+            <Link href={`/series/${session.seriesId}`} className="inline-flex min-h-11 items-center self-start">
+              <Badge variant="outline">Series: {session.seriesTitle}</Badge>
+            </Link>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {session.status === "scheduled" ? <StartSessionButton sessionId={session.id} /> : null}

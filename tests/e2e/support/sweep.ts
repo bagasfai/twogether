@@ -9,6 +9,7 @@ export function isE2eEmail(email: string | null | undefined): boolean {
 export type SweepClient = {
   deleteGalleriesByTitlePrefix(prefix: string): Promise<void>;
   deleteSessionsByTitlePrefix(prefix: string): Promise<void>;
+  deleteSeriesByTitlePrefix(prefix: string): Promise<void>;
   listUsers(page: number, perPage: number): Promise<{ id: string; email?: string | null }[]>;
   deleteUser(id: string): Promise<void>;
 };
@@ -34,6 +35,12 @@ export async function sweepE2eData(client: SweepClient): Promise<void> {
     await client.deleteSessionsByTitlePrefix(E2E_SESSION_PREFIX);
   } catch (error) {
     failures.push(`sessions titled "${E2E_SESSION_PREFIX}%": ${reason(error)}`);
+  }
+
+  try {
+    await client.deleteSeriesByTitlePrefix(E2E_SESSION_PREFIX);
+  } catch (error) {
+    failures.push(`series titled "${E2E_SESSION_PREFIX}%": ${reason(error)}`);
   }
 
   const targets: { id: string; email: string }[] = [];

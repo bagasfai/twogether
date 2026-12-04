@@ -14,6 +14,7 @@ describe("appNavItems", () => {
       "Dashboard",
       "Sessions",
       "Hosted",
+      "Series",
       "History",
       "Leaderboard",
       "Profile",
@@ -26,11 +27,18 @@ describe("appNavItems", () => {
       "Dashboard",
       "Sessions",
       "Hosted",
+      "Series",
       "History",
       "Leaderboard",
       "Profile",
       "Admin",
     ]);
+  });
+
+  it("gives hosts and admins a Series entry pointing at /series, and members none", () => {
+    expect(appNavItems("host").find((item) => item.label === "Series")?.href).toBe("/series");
+    expect(appNavItems("admin").find((item) => item.label === "Series")?.href).toBe("/series");
+    expect(appNavItems("member").some((item) => item.href === "/series")).toBe(false);
   });
 
   it("no longer lists New session in the nav", () => {

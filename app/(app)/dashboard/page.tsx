@@ -85,10 +85,19 @@ export default async function DashboardPage() {
         </section>
       ) : null}
 
-      {hosted.length > 0 ? (
+      {user.role !== "member" ? (
         <section className="flex flex-col gap-3">
-          <SectionTitle>Sessions you host</SectionTitle>
-          <HostedSessionsList sessions={hosted} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SectionTitle>Sessions you host</SectionTitle>
+            <Link href="/series" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text underline underline-offset-4">
+              Recurring series
+            </Link>
+          </div>
+          {hosted.length > 0 ? (
+            <HostedSessionsList sessions={hosted} />
+          ) : (
+            <p className="text-sm text-muted-foreground">You are not hosting any upcoming sessions.</p>
+          )}
         </section>
       ) : null}
     </div>

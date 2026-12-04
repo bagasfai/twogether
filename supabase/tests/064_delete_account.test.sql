@@ -4,7 +4,7 @@
 -- JWT, and assertions `reset role` first so RLS does not hide rows.
 
 begin;
-select plan(58);
+select plan(78);
 
 -- Users: 01 host H; 02 host H2; 03 admin A; 04 member M; 05 W; 06 X;
 -- 07 live player L; 08 outsider O; 09 member N; 10 Y; 11 Z; 12 and 13 admins
@@ -12,13 +12,14 @@ select plan(58);
 insert into auth.users (id, email)
 select ('000000' || lpad(n::text, 2, '0') || '-0064-0064-0064-000000000000')::uuid,
        'u' || n || '-064@test.local'
-  from generate_series(1, 14) n;
+  from generate_series(1, 17) n;
 
 update public.profiles set role = 'member' where role = 'admin';
 update public.profiles set role = 'host'
  where id in ('00000001-0064-0064-0064-000000000000', '00000002-0064-0064-0064-000000000000');
 update public.profiles set role = 'admin'
  where id = '00000003-0064-0064-0064-000000000000';
+update public.profiles set role = 'host' where id = '00000017-0064-0064-0064-000000000000';
 
 -- S1 full (M confirmed, W then X then M's guest waiting); S2 (Y confirmed, M
 -- then Z waiting); S3 and S4 upcoming premium; HS scheduled; LS live; P
@@ -121,6 +122,23 @@ select public.register_for_session('a6400003-0064-0000-0000-000000000000') is no
 set local request.jwt.claims = '{"sub":"00000009-0064-0064-0064-000000000000","role":"authenticated"}';
 select public.register_for_session('a6400004-0064-0000-0000-000000000000') is not null as registered;
 reset role;
+
+insert into public.sessions
+  (id, title, starts_at, ends_at, location, max_participants, waitlist_capacity,
+   court_count, created_by, status, registration_state)
+values ('a640000a-0064-0000-0000-000000000000', 'S', now() + interval '6 days',
+        now() + interval '6 days 2 hours', 'GOR', 4, 5, 1, '00000001-0064-0064-0064-000000000000', 'scheduled', 'open');
+insert into public.participants (id, session_id, user_id, status, registered_at)
+values ('b640000a-0064-0000-0000-000000000000', 'a640000a-0064-0000-0000-000000000000',
+        '00000015-0064-0064-0064-000000000000', 'confirmed', now() - interval '1 day');
+
+insert into public.session_series
+  (id, title, location, first_date, start_time, end_time, max_participants, created_by)
+values
+  ('5e640001-0064-0000-0000-000000000000', 'SA', 'GOR', current_date + 7, '19:00', '21:00', 4, '00000015-0064-0064-0064-000000000000'),
+  ('5e640002-0064-0000-0000-000000000000', 'SB', 'GOR', current_date + 7, '19:00', '21:00', 4, '00000016-0064-0064-0064-000000000000');
+insert into public.series_hosts (series_id, user_id, role)
+values ('5e640001-0064-0000-0000-000000000000', '00000017-0064-0064-0064-000000000000', 'cohost');
 
 create function pg_temp.fixture_state()
 returns text
@@ -481,6 +499,114 @@ reset role;
 select is(
   (select role::text from public.profiles where id = '00000003-0064-0064-0064-000000000000'),
   'admin', 'last_admin_blocker_keeps_admin_role');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000017-0064-0064-0064-000000000000","role":"authenticated"}';
+select lives_ok(
+  $$ select public.delete_account('00000017-0064-0064-0064-000000000000') $$,
+  'delete_allowed_series_cohost');
+reset role;
+delete from auth.users where id = '00000017-0064-0064-0064-000000000000';
+select is(
+  (select count(*)::int from public.series_hosts where user_id = '00000017-0064-0064-0064-000000000000'),
+  0, 'series_cohost_row_gone');
+select is(
+  (select count(*)::int from public.series_hosts where series_id = '5e640001-0064-0000-0000-000000000000' and role = 'owner'),
+  1, 'series_keeps_owner_after_cohost_delete');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000015-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000015-0064-0064-0064-000000000000') $$,
+  'JB032', null, 'delete_blocked_active_series_owner');
+reset role;
+select is(
+  (select status::text from public.participants where id = 'b640000a-0064-0000-0000-000000000000'),
+  'confirmed', 'jb032_before_other_changes');
+select is(
+  (select user_id::text from public.participants where id = 'b640000a-0064-0000-0000-000000000000'),
+  '00000015-0064-0064-0064-000000000000', 'jb032_keeps_registration_user');
+select is(
+  (select count(*)::int from public.series_hosts where series_id = '5e640001-0064-0000-0000-000000000000' and user_id = '00000015-0064-0064-0064-000000000000' and role = 'owner'),
+  1, 'jb032_keeps_series_owner_row');
+select is(
+  (select created_by::text from public.session_series where id = '5e640001-0064-0000-0000-000000000000'),
+  '00000015-0064-0064-0064-000000000000', 'jb032_keeps_series_created_by');
+select ok(
+  exists (select 1 from public.profiles where id = '00000015-0064-0064-0064-000000000000'),
+  'jb032_keeps_profile');
+
+update public.session_series set status = 'paused' where id = '5e640001-0064-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000015-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000015-0064-0064-0064-000000000000') $$,
+  'JB032', null, 'delete_blocked_paused_series_owner');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000016-0064-0064-0064-000000000000') $$,
+  'JB032', null, 'admin_delete_hits_same_blocker');
+reset role;
+update public.session_series set status = 'stopped' where id = '5e640002-0064-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000003-0064-0064-0064-000000000000","role":"authenticated"}';
+select lives_ok(
+  $$ select public.delete_account('00000016-0064-0064-0064-000000000000') $$,
+  'admin_delete_allowed_after_stop');
+reset role;
+
+update public.session_series set status = 'stopped' where id = '5e640001-0064-0000-0000-000000000000';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000015-0064-0064-0064-000000000000","role":"authenticated"}';
+select lives_ok(
+  $$ select public.delete_account('00000015-0064-0064-0064-000000000000') $$,
+  'delete_allowed_after_stop');
+reset role;
+delete from auth.users where id = '00000015-0064-0064-0064-000000000000';
+select is(
+  (select created_by::text from public.session_series where id = '5e640001-0064-0000-0000-000000000000'),
+  null, 'series_created_by_null_after_delete');
+select is(
+  (select count(*)::int from public.series_hosts where user_id = '00000015-0064-0064-0064-000000000000'),
+  0, 'series_owner_row_gone_after_delete');
+
+set local request.jwt.claims = '';
+insert into auth.users (id, email)
+values ('00000018-0064-0064-0064-000000000000', 'u18-064@test.local');
+update public.profiles set role = 'host' where id = '00000018-0064-0064-0064-000000000000';
+insert into public.session_series
+  (id, title, location, first_date, start_time, end_time, max_participants, created_by)
+values
+  ('5e640003-0064-0000-0000-000000000000', 'SC', 'GOR', current_date + 7, '19:00', '21:00', 4, '00000018-0064-0064-0064-000000000000');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000018-0064-0064-0064-000000000000","role":"authenticated"}';
+select cmp_ok(public.generate_series_now('5e640003-0064-0000-0000-000000000000'), '>', 0,
+  'generated_series_creates_drafts');
+reset role;
+select ok(
+  exists (select 1
+            from public.session_hosts h
+            join public.sessions s on s.id = h.session_id
+           where s.series_id = '5e640003-0064-0000-0000-000000000000'
+             and s.status = 'draft'
+             and h.user_id = '00000018-0064-0064-0064-000000000000'
+             and h.role = 'owner'),
+  'generated_series_owner_owns_drafts');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000018-0064-0064-0064-000000000000","role":"authenticated"}';
+select throws_ok(
+  $$ select public.delete_account('00000018-0064-0064-0064-000000000000') $$,
+  'JB032', null, 'delete_blocked_series_owner_with_generated_drafts');
+select lives_ok(
+  $$ select public.stop_series('5e640003-0064-0000-0000-000000000000') $$,
+  'stop_series_with_generated_drafts');
+select lives_ok(
+  $$ select public.delete_account('00000018-0064-0064-0064-000000000000') $$,
+  'delete_allowed_after_stopping_generated_series');
+reset role;
 
 -- ======== auth delete leaves no reference ========
 

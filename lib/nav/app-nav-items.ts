@@ -7,7 +7,12 @@ export function appNavItems(role: Role): AppNavItem[] {
   return [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/sessions", label: "Sessions" },
-    ...(canHost ? [{ href: "/hosted", label: "Hosted" }] : []),
+    ...(canHost
+      ? [
+          { href: "/hosted", label: "Hosted" },
+          { href: "/series", label: "Series" },
+        ]
+      : []),
     { href: "/history", label: "History" },
     { href: "/leaderboard", label: "Leaderboard" },
     { href: "/profile", label: "Profile" },

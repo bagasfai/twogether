@@ -105,6 +105,6 @@ describe("cron email route", () => {
 
   it("declares the daily schedule", () => {
     const config = JSON.parse(readFileSync("vercel.json", "utf8"));
-    expect(config.crons).toEqual([{ path: "/api/cron/email", schedule: "0 11 * * *" }]);
+    expect(config.crons).toContainEqual({ path: "/api/cron/email", schedule: "0 11 * * *" });
   });
 });

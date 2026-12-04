@@ -154,6 +154,23 @@ export async function deleteSession(id: string): Promise<void> {
   }
 }
 
+async function purgeSeries(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { data, error } = await admin().from("sessions").select("id").in("series_id", ids);
+  if (error) throw new Error(`list series sessions: ${error.message}`);
+  await purgeSessions((data ?? []).map((row) => row.id));
+  const series = await admin().from("session_series").delete().in("id", ids);
+  if (series.error) throw new Error(`delete series: ${series.error.message}`);
+}
+
+export async function deleteSeries(id: string): Promise<void> {
+  try {
+    await purgeSeries([id]);
+  } catch (error) {
+    throw new Error(`deleteSeries ${id}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 export async function addCheckedInParticipant(sessionId: string, user: TestUser): Promise<void> {
   const asUser = createClient<Database>(env.supabaseUrl, env.anonKey, NO_PERSIST);
   const { error: signInError } = await asUser.auth.signInWithPassword({
@@ -220,6 +237,11 @@ function sweepClient(): SweepClient {
       const { data, error } = await admin().from("sessions").select("id").like("title", `${prefix}%`);
       if (error) throw new Error(error.message);
       await purgeSessions((data ?? []).map((row) => row.id));
+    },
+    async deleteSeriesByTitlePrefix(prefix) {
+      const { data, error } = await admin().from("session_series").select("id").like("title", `${prefix}%`);
+      if (error) throw new Error(error.message);
+      await purgeSeries((data ?? []).map((row) => row.id));
     },
     listUsers,
     deleteUser,

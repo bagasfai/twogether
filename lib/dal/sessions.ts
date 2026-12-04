@@ -27,6 +27,11 @@ export type HostedSession = {
   seatsPerCoach: number | null;
 };
 
+export type HostSessionDetail = HostedSession & {
+  seriesId: string | null;
+  seriesTitle: string | null;
+};
+
 const COLUMNS =
   "id, title, description, starts_at, ends_at, location, location_url, max_participants, waitlist_capacity, court_count, price, status, registration_state, kind, premium_surcharge_idr, coach_count, seats_per_coach";
 
@@ -102,18 +107,23 @@ export async function listMyHostedSessions(): Promise<HostedSession[]> {
 // application-level, not RLS, and it is load-bearing. Do not remove it as a
 // "simplification": doing so would let any host read any other host's roster
 // for a non-draft session.
-export async function getHostSession(id: string): Promise<HostedSession | null> {
+export async function getHostSession(id: string): Promise<HostSessionDetail | null> {
   const user = await getCurrentUser();
   if (!user) return null;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sessions")
-    .select(`${COLUMNS}, session_hosts!inner(user_id)`)
+    .select(`${COLUMNS}, series_id, session_series(title), session_hosts!inner(user_id)`)
     .eq("id", id)
     .eq("session_hosts.user_id", user.id)
     .maybeSingle();
 
   if (error) throw error;
-  return data ? toHostedSession(data as unknown as Row) : null;
+  if (!data) return null;
+  return {
+    ...toHostedSession(data as unknown as Row),
+    seriesId: data.series_id,
+    seriesTitle: data.session_series?.title ?? null,
+  };
 }

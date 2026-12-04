@@ -9,6 +9,7 @@ export const DISALLOWED_PATHS = [
   "/history",
   "/leaderboard",
   "/hosted",
+  "/series",
   "/login",
   "/signup",
   "/forgot-password",
