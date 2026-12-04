@@ -22,6 +22,10 @@ describe("isProtected", () => {
     ["/reset-password", true],
     ["/forgot-password", false],
     ["/", false],
+    ["/manifest.webmanifest", false],
+    ["/icons/icon-192.png", false],
+    ["/icons/icon-512.png", false],
+    ["/icons/icon-maskable-512.png", false],
     // Pinned, not an oversight: trailing slash is unmatched here because
     // Next's own trailing-slash redirect (308 to the no-slash form) runs
     // before this guard ever sees the request settle on this path -- see
