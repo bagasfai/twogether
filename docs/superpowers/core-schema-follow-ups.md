@@ -77,8 +77,8 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   stack: default run passed unchanged (barrier spread 2-3ms, well under 50ms); a
   `ARRIVAL_SPREAD_THRESHOLD_MS=1` override correctly failed on the barrier-spread assertion
   specifically ("barrier spread 1ms >= 1ms"), proving the override is actually read; a follow-up
-  default run passed again. No CI workflow exists yet in this repo — this just makes the
-  threshold override-able ahead of that.
+  default run passed again. CI (`.github/workflows/ci.yml`, job `db-and-e2e`) now runs the
+  script with the default threshold.
 - ~~A demoted participant keeps their original `registered_at`, so they rejoin the queue ahead
   of people who have waited longer.~~ **Resolved** by migration
   `20260917000003_demotion_queue_fairness.sql`: `host_set_participant_status` now re-stamps
@@ -111,8 +111,18 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   hosted project (2026-10-23), but the Auth Send Email hook is not enabled in the dashboard,
   so email confirmation still works only locally through Inbucket. Must be wired before the
   first real user.
-- Google OAuth ships disabled and has never been exercised end to end.
-- No password reset flow exists.
+- Email notifications: set `CRON_SECRET` on Vercel, or `/api/cron/email` answers 401 and the daily
+  reminder/retry run never fires. Push the three `20261116` migrations to the hosted project first.
+- Google OAuth is enabled and live in production per the owner (2026-11-17). It still has no
+  automated coverage: the Playwright suite cannot drive a real Google sign-in.
+- ~~No password reset flow exists.~~ **Resolved**: `/forgot-password` requests a link
+  (`requestPasswordReset`), the `send-email` hook now handles `recovery`
+  (`_templates/recovery.tsx`), `app/auth/confirm` accepts `type=recovery` and always lands on
+  `/reset-password` (`lib/auth/otp.ts`), and `updatePassword` sets the new password and signs
+  out other sessions. Browser-verified locally on 2026-11-16 with an admin-generated recovery
+  link, and the owner confirmed the emailed link works end to end the same day. The hosted
+  `send-email` function must be redeployed. `/reset-password` works for any signed-in session,
+  not only one from a recovery link (matches `secure_password_change = false`).
 - ~~No admin UI: roles are changed by seed or by a service-role script.~~ **Resolved**:
   `/admin` (`app/(app)/admin/page.tsx`, gated by the new `requireAdmin`) lists every member
   and lets an admin change roles via `lib/actions/admin.ts`'s `setUserRole`, enforced by the
@@ -122,8 +132,17 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   else's account, which was judged out of scope for a first pass.
 - ~~`host_add_participant` has no UI; it needs a member picker.~~ **Resolved** together with
   the consent fix above — see that entry.
-- No E2E coverage — signup, login, registration and override flows are verified by hand only.
-  The auto-match panel (below) is in the same state: browser-verified by hand on 2026-10-26.
+- ~~No E2E coverage — signup, login, registration and override flows are verified by hand only.
+  The auto-match panel (below) is in the same state: browser-verified by hand on 2026-10-26.~~
+  **Resolved** (2026-11-17): `npm run test:e2e` runs a Playwright suite against the local
+  Supabase stack (`tests/e2e/`, see the README). Covered: login, logout and the protected-route
+  redirect; signup with confirmation by link; password reset; member register, cancel,
+  waitlist and promotion; host session creation, manual add, override past capacity, check-in,
+  cancel player and the member's consent banner; auto-match generate, confirm and the
+  shortfall message. Not covered: Google OAuth, gallery, admin, reports, announcements,
+  drilling sessions and premium. The suite is local only (it refuses a non-local Supabase
+  URL); CI runs it in `.github/workflows/ci.yml` (job `db-and-e2e`). Race-safety is still proven by
+  `scripts/test-concurrent-*.sh`, not by this suite.
 
 ## From the gallery work
 
@@ -155,7 +174,9 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   files without calling `add_gallery_photo` for the whole 7-day window. Each is capped
   at 5 MB by the bucket, but their number is not. The orphan cleanup script above
   reclaims them; a per-user object quota would prevent them.
-- **Owner can delete their approved photo's file.** `gallery_delete` on `storage.objects`
+- **Resolved (`20261117000002_gallery_delete_approved.sql`, covered by
+  `056_gallery_delete_approved.test.sql`): the owner branch of `gallery_delete` excludes files
+  behind an approved row.** Was: owner can delete their approved photo's file. `gallery_delete` on `storage.objects`
   lets the object owner delete regardless of the row's status, so a member can remove
   the file behind an approved photo through the Storage API. The row stays and the
   public tile breaks. Fix: make the owner branch require no approved row at that path.
@@ -255,8 +276,11 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
 - Raising capacity with gapped court numbers leaves the extra court rows above `court_count`
   in place (locked by a test).
 - `JB023` is also raised when the session is not `scheduled`/`live`, even for hosts.
-- **Open: one quota unit can back two premium seats (register, transfer, register, cancel,
-  register).** After a hand-off, `register_for_session` skips `lock_current_membership` while the
+- **Resolved (`20261117000001_premium_handoff_unit.sql`, covered by `055_premium_handoff_unit.test.sql`):
+  the `register_for_session` guard now keys on the row, not `replaced_by`. A live usage on a
+  handed-over or non-premium row is never re-pointed and the registration is non-premium.**
+  Was: one quota unit can back two premium seats (register, transfer, register, cancel,
+  register). After a hand-off, `register_for_session` skips `lock_current_membership` while the
   old row still has `replaced_by` set, so the re-registration is non-premium. But the revive
   clears `replaced_by` (a host un-cancel does too). If the member then cancels from confirmed
   (no refund, because the row is not premium) and registers again, the guard no longer fires,
@@ -266,7 +290,10 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   `replaced_by`; treat a live usage on a non-premium row as forfeited or funding and never
   re-point it, or check for an active row with `paid_by_user_id = <member>`. Add a pgTAP case
   for the full sequence.
-- **Open: the live/completed waitlist sweep refunds the unit that funds a replacement.** A
+- **Resolved (`20261117000001_premium_handoff_unit.sql`, owner ruling 2026-11-17): the live /
+  completed sweep refunds premium waitlist rows only.** A forfeited unit on a non-premium
+  waitlist row stays forfeited. Was: the live/completed waitlist sweep refunds the unit that
+  funds a replacement. A
   member who re-registers after a hand-off on a full session lands on the waitlist as
   non-premium; when the session goes live or completes, the sweep in `20261023000007` refunds
   every live usage on a waitlisted row regardless of `is_premium`. Restricting that sweep to
@@ -274,14 +301,41 @@ found by review, triaged, and deliberately left. Verdicts are from the final who
   it needs a product ruling.
 - A host un-cancel of a handed-over row clears `replaced_by` and `paid_by_user_id` and can put
   the session one over capacity (host override; nothing enforces confirmed <= max).
-- `transfer_participation` and `adjust_session_capacity` authorize after taking the advisory
-  lock, so any authenticated user can queue on a session's lock; checking `is_session_host`
-  first (as `host_add_participant` does) would avoid it. `adjust_session_capacity` also locks the
-  session row before the advisory-lock-first cancel/start paths (same class as the first item).
-- A host can transfer a checked-in player who is in a scheduled or in-progress match; there is
-  no `JB017`-style guard (host override).
-- `adjust_session_capacity` and `updateSession` do not revalidate the public `/sessions/[id]`
-  page that shows `maxParticipants`.
+- **Resolved (`20261130000001_pre_lock_authorization.sql`, covered by
+  `061_pre_lock_authorization.test.sql` and scenario D in `scripts/test-concurrent-drilling.sh`):
+  both functions authorize before `pg_advisory_xact_lock`, so an unauthorized caller fails fast
+  with `JB007` and never queues.** A non-admin on a missing session now gets `JB007` instead of
+  `JB008`. Was: `transfer_participation` and `adjust_session_capacity` authorized after taking
+  the advisory lock, so any authenticated user could queue on a session's lock. The entry also
+  said `adjust_session_capacity` locks the session row before the advisory lock; that was wrong.
+  It already took the advisory lock first and the row second, the same order as `start_session`,
+  so its lock order is unchanged.
+- **Resolved (`20261130000002_transfer_active_match_guard.sql`, covered by
+  `062_transfer_active_match_guard.test.sql`): `transfer_participation` raises `JB027` when the
+  seat holder is in a `scheduled` or `in_progress` match, for hosts and members alike.** The app
+  maps it to `player_in_match` with its own message, worded for hosts and members alike. Hosts
+  cancel or complete the match first.
+  Was: a host could transfer a checked-in player who was in a scheduled or in-progress match,
+  leaving a cancelled player in a live match.
+- **Resolved (`lib/sessions/revalidate.ts`, covered by `tests/unit/session-revalidate.test.ts`):
+  every session action that changes what the public pages show revalidates the `[locale]` home
+  page (upcoming session cards), list and `[id]` detail patterns.** Was: `adjust_session_capacity` and `updateSession` did not
+  revalidate the public `/sessions/[id]` page that shows `maxParticipants`; `updateSession`,
+  `cancelSession` and `closeSession` revalidated only the literal `/sessions`, which reaches the
+  default-locale list and never the detail page.
+- A host cancel through `host_set_participant_status` can cancel a player who is in a
+  scheduled or in-progress match; there is no guard like `JB027` on that path, so the cancelled
+  player stays in the match.
+
+## Test isolation
+
+- **Resolved (2026-11-17): `045` now clears `email_outbox` before its fixtures, and `049` test 14
+  ranks only its own `a4900000-` members.** Was: on a freshly seeded local DB (`supabase db reset`),
+  `045_email_outbox.test.sql` (tests 10, 14) and `049_report_attendance.test.sql` (test 14) fail:
+  seed rows leak in. `claim_email_outbox`
+  also returns the outbox rows the seed's participant inserts queue, and the attendance report
+  ranks seed members. Both tests must scope to their own fixtures (or clear seed rows first).
+  Found 2026-11-17; same failures with and without that day's fixes.
 
 ## Process note
 
@@ -289,6 +343,14 @@ The "delete the code, the suite still passes" gap was found **five** separate ti
 work (Tasks 7, 8, 9, 10, and the final review). That is systematic, not coincidence. Before
 trusting 158/158 as a regression net, consider a mutation-style pass: delete each policy,
 guard, and trigger in turn and confirm something actually goes red.
+
+**Done (2026-11-30)** with `scripts/test-mutation-guards.sh`: it drops each RLS policy, loosens
+its `USING` / `WITH CHECK` to `(true)`, and drops each trigger, running the pgTAP suite after
+each mutation. The first full run found 35 survivors. All 35 were test gaps, not policy bugs.
+`057_rls_session_hosting`, `058_rls_live_play`, `059_rls_admin_tables` and
+`060_updated_at_triggers` now kill every one. The script does not cover advisory locks or
+`raise` removal inside guard functions. It takes about 30 minutes and is not in CI. Re-run it
+after adding policies or triggers (`ONLY=<regex>` narrows it).
 
 **The pgTAP suite does not prove race-safety.** Every file runs single-connection in one
 transaction, so the advisory lock is never contended — the suite cannot distinguish the shipped
@@ -314,3 +376,48 @@ on a deadlock and on removing both locks.
   equivalent) before pushing to any such project, rather than assuming a clean push.~~
   **Resolved** (2026-10-23): the hosted project has no `20260910050037` entry, so no repair is
   needed.
+- **The `send-email` hook is not exercised by CI.** CI turns the hook off before
+  `supabase start` (`scripts/ci/disable-send-email-hook.sh`), so signup and password-reset
+  mail through Resend are verified only by hand. Check them after any change to
+  `supabase/functions/send-email/` or its templates.
+
+## From account deletion
+
+- The `profiles_delete_admin` policy still exists but is unused: admins delete members through
+  `delete_account` and `auth.admin.deleteUser`, never a direct `delete from profiles`.
+- No deletion confirmation email is sent, to the member or to the admin who deleted them.
+- No grace period: deletion is immediate and irreversible. There is no soft-delete window to
+  undo it.
+- `report_members` membership columns are a snapshot of currently active memberships. A
+  membership forfeited by account deletion drops out of plan price, quota and active totals
+  (user decision). `attended_count` stays equal through the "Former members" row.
+- Two concurrent `setUserRole` calls (admins demoting each other) can still leave zero admins.
+  `delete_account` locks admin rows `for no key update` and demotes the target, but
+  `setUserRole` takes no admin-set lock (pre-existing).
+- `delete_account` locks every admin row (`for no key update`) even when the target is not an
+  admin. This serializes member self-deletes with `setUserRole` and admin profile edits.
+  Narrow the lock to admin targets.
+- The "Former host" label has no render site yet: no page renders session host names. Add it
+  when host names are first shown.
+- Former-member rows still show the player-attributes editor in the roster. Editing fails
+  safely (the `guest_attributes` trigger raises 23514 and the UI shows a toast). Hide the
+  editor for anonymized rows.
+- ~~The public roster (`registered-participants.tsx`) now receives the English "Unnamed
+  player" / "Former member" strings from the DAL instead of the i18n `t("unnamed")`.~~
+  **Resolved** (2026-12-02): `listPublicRoster` returns `fullName: null` plus
+  `isFormerMember`, and the component translates `participants.formerMember`.
+- Blocker messages (`JB028`/`JB030`) are written to the member ("You own upcoming
+  sessions…"). The admin dialog shows them unchanged when an admin deletes someone else.
+- Export: participations and matches in cancelled sessions come back with `sessions: null`,
+  because `sessions_select_public_or_host` hides cancelled sessions from non-hosts. A
+  security-definer read scoped to `auth.uid()` would complete it.
+- A guest row the member registers after `delete_account`'s `JB031` re-check (or between the
+  RPC commit and `deleteUser`) survives as a named guest with `registered_by` null.
+- Migration `20261202000002_delete_account_rpc.sql` was edited in place during the branch.
+  Before `db push`, confirm `20261202000001` through `20261202000004` were never applied to
+  any shared database: `db push` skips a version it already recorded, so an older applied copy
+  would stay.
+- Supabase Cloud: `delete_account` updates `storage.objects` owner and owner_id. Verified
+  locally (postgres has UPDATE and BYPASSRLS), not verified on Cloud. After deploy, run
+  `select has_table_privilege('postgres', 'storage.objects', 'UPDATE')` on Cloud and expect
+  `true`.

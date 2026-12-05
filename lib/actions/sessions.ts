@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { publicSessionRevalidationPaths } from "@/lib/sessions/revalidate";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal/user";
+import { scheduleEmailDrain } from "@/lib/email/schedule-drain";
 import { sessionSchema, sessionIdSchema, isZonedInstant, type SessionInput } from "@/lib/validation/session";
 import { getHostSession } from "@/lib/dal/sessions";
 import { listRoster } from "@/lib/dal/participants";
@@ -91,7 +93,7 @@ export async function createSession(input: SessionInput): Promise<ActionResult<{
   );
 
   revalidatePath("/dashboard");
-  revalidatePath("/sessions");
+  for (const { path, type } of publicSessionRevalidationPaths()) revalidatePath(path, type);
   return ok({ id: data.id });
 }
 
@@ -152,9 +154,10 @@ export async function updateSession(id: string, input: SessionInput): Promise<Ac
     return fail("unknown", "Could not update the session.");
   }
 
+  scheduleEmailDrain();
   revalidatePath(`/sessions/${idParsed.data.id}/manage`);
   revalidatePath("/dashboard");
-  revalidatePath("/sessions");
+  for (const { path, type } of publicSessionRevalidationPaths()) revalidatePath(path, type);
   return ok(null);
 }
 
@@ -183,9 +186,10 @@ export async function cancelSession(id: string): Promise<ActionResult<null>> {
     return fail("unknown", "Could not cancel the session.");
   }
 
+  scheduleEmailDrain();
   revalidatePath(`/sessions/${idParsed.data.id}/manage`);
   revalidatePath("/dashboard");
-  revalidatePath("/sessions");
+  for (const { path, type } of publicSessionRevalidationPaths()) revalidatePath(path, type);
   return ok(null);
 }
 
@@ -215,7 +219,7 @@ export async function closeSession(id: string): Promise<ActionResult<null>> {
 
   revalidatePath(`/sessions/${idParsed.data.id}/manage`);
   revalidatePath("/dashboard");
-  revalidatePath("/sessions");
+  for (const { path, type } of publicSessionRevalidationPaths()) revalidatePath(path, type);
   return ok(null);
 }
 
@@ -236,11 +240,7 @@ export async function startSession(id: string): Promise<ActionResult<null>> {
 
   revalidatePath(`/sessions/${idParsed.data.id}/manage`);
   revalidatePath("/dashboard");
-  // Pattern forms reach every locale; a literal "/sessions" only hit the
-  // default-locale URL, and the public detail page (now live, with an album)
-  // was not revalidated at all.
-  revalidatePath("/[locale]/(marketing)/sessions", "page");
-  revalidatePath("/[locale]/(marketing)/sessions/[id]", "page");
+  for (const { path, type } of publicSessionRevalidationPaths()) revalidatePath(path, type);
   return ok(null);
 }
 

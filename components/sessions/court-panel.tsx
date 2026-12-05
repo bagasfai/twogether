@@ -1,5 +1,6 @@
 "use client";
 
+import { TeamNames } from "@/components/sessions/team-names";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -30,10 +31,6 @@ const STATUS_VARIANT: Record<CourtStatus, "default" | "secondary" | "outline"> =
   in_use: "default",
   unavailable: "outline",
 };
-
-function teamNames(players: MatchEntry["team1"]) {
-  return players.map((p) => p.fullName ?? "Unnamed player").join(" & ");
-}
 
 export function CourtPanel({
   sessionId,
@@ -115,7 +112,7 @@ export function CourtPanel({
                 {current ? (
                   <p className="text-sm [overflow-wrap:anywhere]">
                     <span className="font-semibold">{current.status === "in_progress" ? "Playing" : "Next"}:</span>{" "}
-                    {teamNames(current.team1)} vs {teamNames(current.team2)}
+                    <TeamNames players={current.team1} /> vs <TeamNames players={current.team2} />
                   </p>
                 ) : null}
               </div>

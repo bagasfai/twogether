@@ -48,7 +48,7 @@
     "socialsTitle": "Follow our socials",
     "socialsBody": "Find Jakbar Twogether on the apps you already use.",
     "partnerCtaTitle": "Brand or event organiser? Let's work together",
-    "partnerCtaBody": "Sponsorships, events, brand collabs, media features. Tell us what you have in mind.",
+    "partnerCtaBody": "Sponsorships, events, brand partnerships, media features. Tell us what you have in mind.",
     "partnerCtaButton": "Become a partner"
   },
   "sessionsList": {
@@ -88,7 +88,8 @@
     "registered": "Registered",
     "confirmedBadge": "Confirmed",
     "waitlistBadge": "Waitlist",
-    "unnamed": "Unnamed player"
+    "unnamed": "Unnamed player",
+    "formerMember": "Former member"
   },
   "languageSwitcher": {
     "id": "ID",
@@ -256,5 +257,15 @@
       "messageLong": "Message must be 4000 characters or fewer.",
       "spam": "This message could not be sent."
     }
+  },
+  "accountDeleted": {
+    "message": "Your account has been deleted."
+  },
+  "pwa": {
+    "installTitle": "Install Jakbar Twogether",
+    "installBody": "Open it from your home screen, like an app.",
+    "installAction": "Install",
+    "iosBody": "Tap Share, then Add to Home Screen.",
+    "dismiss": "Dismiss"
   }
 }

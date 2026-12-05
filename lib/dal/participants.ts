@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/dal/user";
 import { getHostSession } from "@/lib/dal/sessions";
 import { excludedUserIds } from "@/lib/sessions/excluded-user-ids";
 import type { Database } from "@/types/supabase";
+import { participantDisplayName } from "@/lib/participants/display-name";
 
 export type ParticipantStatus =
   Database["public"]["Enums"]["participant_status"];
@@ -73,6 +74,8 @@ export type PublicRosterEntry = {
   status: ParticipantStatus;
   registeredAt: string;
   fullName: string | null;
+  avatarUrl: string | null;
+  isFormerMember: boolean;
 };
 
 // waitlist_position_of() exists in the database but EXECUTE is revoked from
@@ -303,7 +306,7 @@ export async function listRoster(sessionId: string): Promise<RosterEntry[]> {
   const { data, error } = await supabase
     .from("participants")
     .select(
-      "id, user_id, status, registered_at, checked_in_at, paid_at, no_show_at, added_by, consented_at, guest_name, guest_phone, is_premium, bumped_at, replaced_by, paid_by_user_id, profiles!participants_user_id_fkey(full_name, avatar_url)",
+      "id, user_id, status, registered_at, checked_in_at, paid_at, no_show_at, added_by, consented_at, guest_name, guest_phone, is_premium, bumped_at, replaced_by, paid_by_user_id, anonymized_at, profiles!participants_user_id_fkey(full_name, avatar_url)",
     )
     .eq("session_id", sessionId)
     .order("registered_at", { ascending: true });
@@ -333,7 +336,11 @@ export async function listRoster(sessionId: string): Promise<RosterEntry[]> {
     noShowAt: row.no_show_at,
     addedBy: row.added_by,
     consentedAt: row.consented_at,
-    fullName: row.profiles?.full_name ?? row.guest_name,
+    fullName: participantDisplayName({
+      fullName: row.profiles?.full_name ?? null,
+      guestName: row.guest_name,
+      anonymizedAt: row.anonymized_at,
+    }),
     avatarUrl: row.profiles?.avatar_url ?? null,
     isGuest: row.guest_name !== null,
     guestPhone: row.guest_phone,
@@ -356,7 +363,7 @@ export async function listPublicRoster(
   const { data, error } = await supabase
     .from("participants")
     .select(
-      "status, registered_at, guest_name, profiles!participants_user_id_fkey(full_name)",
+      "status, registered_at, guest_name, anonymized_at, profiles!participants_user_id_fkey(full_name, avatar_url)",
     )
     .eq("session_id", sessionId)
     .neq("status", "cancelled")
@@ -367,7 +374,9 @@ export async function listPublicRoster(
   return (data ?? []).map((row) => ({
     status: row.status,
     registeredAt: row.registered_at,
-    fullName: row.profiles?.full_name ?? row.guest_name,
+    fullName: row.anonymized_at === null ? (row.profiles?.full_name ?? row.guest_name ?? null) : null,
+    avatarUrl: row.profiles?.avatar_url ?? null,
+    isFormerMember: row.anonymized_at !== null,
   }));
 }
 

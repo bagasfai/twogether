@@ -166,9 +166,8 @@ select is(
   0, 'raise_never_bumps_anyone: no bumped or cancelled rows');
 reset role;
 select is(
-  (select count(*)::int from public.bump_notifications b
-     join public.participants p on p.id = b.participant_id
-    where p.session_id = 'a4400004-0000-0000-0000-000000000000'),
+  (select count(*)::int from public.email_outbox
+    where type = 'bumped' and session_id = 'a4400004-0000-0000-0000-000000000000'),
   0, 'raise_never_bumps_anyone: no bump notification');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000001-0044-0044-0044-000000000000","role":"authenticated"}';
@@ -287,7 +286,7 @@ select throws_ok(
   'JB011', null, 'null_coach_count_gets_JB011');
 select throws_ok(
   $$ select public.adjust_session_capacity(gen_random_uuid(), 2) $$,
-  'JB008', null, 'unknown_session_gets_JB008');
+  'JB007', null, 'unknown_session_non_admin_gets_JB007');
 
 -- ======== non-host ========
 set local request.jwt.claims = '{"sub":"00000002-0044-0044-0044-000000000000","role":"authenticated"}';

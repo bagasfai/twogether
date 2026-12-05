@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import NextLink from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { AccountDeletedNotice } from "@/components/marketing/account-deleted-notice";
 import { CommunityStatsStrip } from "@/components/community-stats";
 import { FeaturedPostsCarousel } from "@/components/marketing/featured-posts-carousel";
 import { PartnerCta } from "@/components/marketing/partner-cta";
@@ -42,6 +44,9 @@ export default async function Home() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <AccountDeletedNotice />
+      </Suspense>
       <section className="court-field relative isolate overflow-hidden text-white">
         <CourtLines className="absolute inset-0 -z-10 size-full text-white/20" />
         <div className="mx-auto grid w-full max-w-5xl items-center gap-10 px-6 py-8 md:grid-cols-[1fr_1fr] md:py-16">

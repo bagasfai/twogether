@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal/user";
 import { sortRotationQueue } from "@/lib/rotation/queue";
+import { participantDisplayName } from "@/lib/participants/display-name";
 
 export type RotationEntry = {
   participantId: string;
@@ -24,7 +25,7 @@ export async function getRotationQueue(sessionId: string): Promise<RotationEntry
   const [rosterResult, lastPlayedResult, busyResult] = await Promise.all([
     supabase
       .from("participants")
-      .select("id, checked_in_at, guest_name, profiles!participants_user_id_fkey(full_name, avatar_url)")
+      .select("id, checked_in_at, guest_name, anonymized_at, profiles!participants_user_id_fkey(full_name, avatar_url)")
       .eq("session_id", sessionId)
       .eq("status", "confirmed")
       .not("checked_in_at", "is", null),
@@ -59,7 +60,11 @@ export async function getRotationQueue(sessionId: string): Promise<RotationEntry
     .filter((row) => row.checked_in_at !== null && !busyParticipantIds.has(row.id))
     .map((row) => ({
       participantId: row.id,
-      fullName: row.profiles?.full_name ?? row.guest_name,
+      fullName: participantDisplayName({
+        fullName: row.profiles?.full_name ?? null,
+        guestName: row.guest_name,
+        anonymizedAt: row.anonymized_at,
+      }),
       avatarUrl: row.profiles?.avatar_url ?? null,
       checkedInAt: row.checked_in_at as string,
       lastPlayedAt: lastPlayedByParticipant.get(row.id) ?? null,

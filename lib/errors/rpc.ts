@@ -33,6 +33,19 @@
 //   JB025 a court that would be removed is not idle (adjust_session_capacity)
 //   JB026 session is not drilling, or not draft, scheduled or live
 //         (adjust_session_capacity)
+//   JB027 seat holder is in a scheduled or in-progress match (transfer_participation)
+//   JB028 account owns a draft, scheduled or live session (delete_account)
+//   JB029 account is the last admin (delete_account)
+//   JB030 account has an active registration in a live session (delete_account)
+//   JB031 account gained an upcoming registration while it was being deleted
+//         (delete_account); retry
+//   JB032 account owns a series that is not stopped (delete_account)
+//   JB033 series is stopped, or not active for generation
+//   JB034 series date is published or has participants; cancel the session
+//         instead (skip_series_date)
+//   JB035 series owner cannot be removed, or the new owner is not a different
+//         co-host (remove_series_cohost, transfer_series_ownership)
+//   JB036 series co-host or new owner does not hold the host or admin role
 
 export const RPC_CODE_MAP = {
   JB001: "registration_closed",
@@ -61,6 +74,16 @@ export const RPC_CODE_MAP = {
   JB024: "invalid_state",
   JB025: "invalid_state",
   JB026: "invalid_state",
+  JB027: "player_in_match",
+  JB028: "account_owns_sessions",
+  JB029: "account_last_admin",
+  JB030: "account_in_live_session",
+  JB031: "account_deletion_retry",
+  JB032: "account_owns_series",
+  JB033: "invalid_state",
+  JB034: "invalid_state",
+  JB035: "invalid_state",
+  JB036: "validation",
 } as const;
 
 export type RpcErrorCode = Exclude<(typeof RPC_CODE_MAP)[keyof typeof RPC_CODE_MAP], "validation">;
@@ -89,6 +112,16 @@ const MESSAGES: Record<AppErrorCode, string> = {
   invalid_upload: "That photo could not be added. Please try again.",
   invalid_state: "This has already changed. Reload and try again.",
   player_busy: "A player in this match is already in another active match.",
+  player_in_match:
+    "This player is in an active match. The seat can be handed over once the match ends or is cancelled.",
+  account_owns_sessions:
+    "You own upcoming sessions. Hand them over or cancel them before deleting your account.",
+  account_last_admin:
+    "You are the only admin. Make someone else an admin before deleting this account.",
+  account_in_live_session: "You are in a live session. Delete your account after it ends.",
+  account_deletion_retry: "Your account changed while it was being deleted. Try again.",
+  account_owns_series:
+    "You own a recurring series. Stop it or transfer it to a co-host before deleting your account.",
   validation: "Please check the highlighted fields.",
   rate_limited: "Too many requests. Please try again later.",
   unknown: "Something went wrong. Please try again.",

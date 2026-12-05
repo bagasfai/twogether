@@ -6,6 +6,7 @@ import type { PoolPlayer } from "@/lib/matcher/types";
 const row = (id: string, fullName: string | null, guestName: string | null = null): RosterRow => ({
   id,
   guest_name: guestName,
+  anonymized_at: null,
   profiles: fullName === null ? null : { full_name: fullName },
 });
 
@@ -38,6 +39,13 @@ describe("buildPool", () => {
   it("names a member by profile, a guest by guest_name, else 'Unnamed player'", () => {
     const pool = buildPool([row("a", "Ana"), row("g", null, "Guest Gus"), row("x", null)], new Set(), new Map(), new Map(), 3);
     expect(pool.map((p) => p.name)).toEqual(["Ana", "Guest Gus", "Unnamed player"]);
+  });
+});
+
+describe("buildPool former members", () => {
+  it("names an anonymized row Former member", () => {
+    const pool = buildPool([{ id: "x", guest_name: null, anonymized_at: "2026-12-01T00:00:00Z", profiles: null }], new Set(), new Map(), new Map(), 3);
+    expect(pool[0].name).toBe("Former member");
   });
 });
 

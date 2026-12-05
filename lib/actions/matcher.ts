@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal/user";
 import { getMatcherInput } from "@/lib/dal/matcher";
-import { busyPlayerMessage, displayName } from "@/lib/matcher/pool";
+import { busyPlayerMessage } from "@/lib/matcher/pool";
 import { suggestMatches } from "@/lib/matcher/suggest";
 import type { PoolPlayer, SuggestedMatch } from "@/lib/matcher/types";
 import { SKILL_LEVELS, type SkillLevel } from "@/lib/players/levels";
+import { participantDisplayName } from "@/lib/participants/display-name";
 import { fail, failFromRpc, failFromZod, ok, type ActionResult } from "@/lib/actions/result";
 import {
   confirmSuggestionsSchema,
@@ -117,10 +118,16 @@ export async function confirmSuggestions(input: ConfirmSuggestionsInput): Promis
 async function findBusyPlayerName(supabase: Awaited<ReturnType<typeof createClient>>, participantIds: string[]): Promise<string | null> {
   const { data } = await supabase
     .from("match_players")
-    .select("matches!inner(status), participants!inner(guest_name, profiles!participants_user_id_fkey(full_name))")
+    .select("matches!inner(status), participants!inner(guest_name, anonymized_at, profiles!participants_user_id_fkey(full_name))")
     .in("participant_id", participantIds)
     .in("matches.status", ["scheduled", "in_progress"])
     .limit(1);
   const row = data?.[0];
-  return row ? displayName(row.participants.profiles?.full_name, row.participants.guest_name) : null;
+  return row
+    ? participantDisplayName({
+        fullName: row.participants.profiles?.full_name ?? null,
+        guestName: row.participants.guest_name,
+        anonymizedAt: row.participants.anonymized_at,
+      })
+    : null;
 }

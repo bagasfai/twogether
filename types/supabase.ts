@@ -5,6 +5,7 @@ export type Json =
   | null
   | { [key: string]: Json | undefined }
   | Json[]
+
 export type Database = {
   graphql_public: {
     Tables: {
@@ -37,7 +38,7 @@ export type Database = {
         Row: {
           body: string
           created_at: string
-          created_by: string
+          created_by: string | null
           id: string
           published_at: string | null
           session_id: string | null
@@ -47,7 +48,7 @@ export type Database = {
         Insert: {
           body: string
           created_at?: string
-          created_by: string
+          created_by?: string | null
           id?: string
           published_at?: string | null
           session_id?: string | null
@@ -57,7 +58,7 @@ export type Database = {
         Update: {
           body?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           id?: string
           published_at?: string | null
           session_id?: string | null
@@ -78,42 +79,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sessions"
             referencedColumns: ["id"]
-          },
-        ]
-      }
-      bump_notifications: {
-        Row: {
-          created_at: string
-          id: string
-          participant_id: string
-          sent_at: string | null
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          participant_id: string
-          sent_at?: string | null
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          participant_id?: string
-          sent_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bump_notifications_participant_id_fkey"
-            columns: ["participant_id"]
-            isOneToOne: false
-            referencedRelation: "participants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bump_notifications_participant_id_fkey"
-            columns: ["participant_id"]
-            isOneToOne: false
-            referencedRelation: "session_games_played"
-            referencedColumns: ["participant_id"]
           },
         ]
       }
@@ -186,6 +151,63 @@ export type Database = {
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_outbox: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          dedupe_key: string | null
+          id: string
+          last_error: string | null
+          payload: Json
+          sent_at: string | null
+          session_id: string
+          type: Database["public"]["Enums"]["email_type"]
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          last_error?: string | null
+          payload?: Json
+          sent_at?: string | null
+          session_id: string
+          type: Database["public"]["Enums"]["email_type"]
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          last_error?: string | null
+          payload?: Json
+          sent_at?: string | null
+          session_id?: string
+          type?: Database["public"]["Enums"]["email_type"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_outbox_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_outbox_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -633,6 +655,7 @@ export type Database = {
       memberships: {
         Row: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -644,10 +667,11 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           activated_by?: string | null
+          anonymized_at?: string | null
           cancelled_at?: string | null
           created_at?: string
           duration_days: number
@@ -659,10 +683,11 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours?: number
           started_at?: string | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           activated_by?: string | null
+          anonymized_at?: string | null
           cancelled_at?: string | null
           created_at?: string
           duration_days?: number
@@ -674,7 +699,7 @@ export type Database = {
           quota_total?: number
           refund_cutoff_hours?: number
           started_at?: string | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -703,6 +728,7 @@ export type Database = {
       participants: {
         Row: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -726,6 +752,7 @@ export type Database = {
         }
         Insert: {
           added_by?: string | null
+          anonymized_at?: string | null
           bumped_at?: string | null
           cancelled_at?: string | null
           checked_in_at?: string | null
@@ -749,6 +776,7 @@ export type Database = {
         }
         Update: {
           added_by?: string | null
+          anonymized_at?: string | null
           bumped_at?: string | null
           cancelled_at?: string | null
           checked_in_at?: string | null
@@ -878,6 +906,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          email_reminders: boolean
           full_name: string | null
           id: string
           role: Database["public"]["Enums"]["user_role"]
@@ -886,6 +915,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          email_reminders?: boolean
           full_name?: string | null
           id: string
           role?: Database["public"]["Enums"]["user_role"]
@@ -894,6 +924,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           created_at?: string
+          email_reminders?: boolean
           full_name?: string | null
           id?: string
           role?: Database["public"]["Enums"]["user_role"]
@@ -933,24 +964,102 @@ export type Database = {
           },
         ]
       }
-      session_hosts: {
+      series_hosts: {
         Row: {
           added_at: string
           role: Database["public"]["Enums"]["session_host_role"]
-          session_id: string
+          series_id: string
           user_id: string
         }
         Insert: {
           added_at?: string
           role?: Database["public"]["Enums"]["session_host_role"]
-          session_id: string
+          series_id: string
           user_id: string
         }
         Update: {
           added_at?: string
           role?: Database["public"]["Enums"]["session_host_role"]
-          session_id?: string
+          series_id?: string
           user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_hosts_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "session_series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "series_hosts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      series_skips: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          occurrence_date: string
+          series_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          occurrence_date: string
+          series_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          occurrence_date?: string
+          series_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_skips_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "series_skips_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "session_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_hosts: {
+        Row: {
+          added_at: string
+          anonymized_at: string | null
+          id: string
+          role: Database["public"]["Enums"]["session_host_role"]
+          session_id: string
+          user_id: string | null
+        }
+        Insert: {
+          added_at?: string
+          anonymized_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["session_host_role"]
+          session_id: string
+          user_id?: string | null
+        }
+        Update: {
+          added_at?: string
+          anonymized_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["session_host_role"]
+          session_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -963,6 +1072,98 @@ export type Database = {
           {
             foreignKeyName: "session_hosts_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_series: {
+        Row: {
+          coach_count: number | null
+          court_count: number
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_time: string
+          ends_on: string | null
+          first_date: string
+          id: string
+          kind: Database["public"]["Enums"]["session_kind"]
+          last_error: string | null
+          last_error_at: string | null
+          location: string
+          location_url: string | null
+          max_participants: number
+          premium_surcharge_idr: number
+          price: number | null
+          seats_per_coach: number | null
+          start_time: string
+          status: Database["public"]["Enums"]["series_status"]
+          stopped_at: string | null
+          title: string
+          updated_at: string
+          waitlist_capacity: number
+          weekday: number | null
+        }
+        Insert: {
+          coach_count?: number | null
+          court_count?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_time: string
+          ends_on?: string | null
+          first_date: string
+          id?: string
+          kind?: Database["public"]["Enums"]["session_kind"]
+          last_error?: string | null
+          last_error_at?: string | null
+          location: string
+          location_url?: string | null
+          max_participants: number
+          premium_surcharge_idr?: number
+          price?: number | null
+          seats_per_coach?: number | null
+          start_time: string
+          status?: Database["public"]["Enums"]["series_status"]
+          stopped_at?: string | null
+          title: string
+          updated_at?: string
+          waitlist_capacity?: number
+          weekday?: number | null
+        }
+        Update: {
+          coach_count?: number | null
+          court_count?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_time?: string
+          ends_on?: string | null
+          first_date?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["session_kind"]
+          last_error?: string | null
+          last_error_at?: string | null
+          location?: string
+          location_url?: string | null
+          max_participants?: number
+          premium_surcharge_idr?: number
+          price?: number | null
+          seats_per_coach?: number | null
+          start_time?: string
+          status?: Database["public"]["Enums"]["series_status"]
+          stopped_at?: string | null
+          title?: string
+          updated_at?: string
+          waitlist_capacity?: number
+          weekday?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_series_created_by_fkey"
+            columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -982,10 +1183,12 @@ export type Database = {
           location: string
           location_url: string | null
           max_participants: number
+          occurrence_date: string | null
           premium_surcharge_idr: number
           price: number | null
           registration_state: Database["public"]["Enums"]["registration_state"]
           seats_per_coach: number | null
+          series_id: string | null
           starts_at: string
           status: Database["public"]["Enums"]["session_status"]
           title: string
@@ -1004,10 +1207,12 @@ export type Database = {
           location: string
           location_url?: string | null
           max_participants: number
+          occurrence_date?: string | null
           premium_surcharge_idr?: number
           price?: number | null
           registration_state?: Database["public"]["Enums"]["registration_state"]
           seats_per_coach?: number | null
+          series_id?: string | null
           starts_at: string
           status?: Database["public"]["Enums"]["session_status"]
           title: string
@@ -1026,10 +1231,12 @@ export type Database = {
           location?: string
           location_url?: string | null
           max_participants?: number
+          occurrence_date?: string | null
           premium_surcharge_idr?: number
           price?: number | null
           registration_state?: Database["public"]["Enums"]["registration_state"]
           seats_per_coach?: number | null
+          series_id?: string | null
           starts_at?: string
           status?: Database["public"]["Enums"]["session_status"]
           title?: string
@@ -1042,6 +1249,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "session_series"
             referencedColumns: ["id"]
           },
         ]
@@ -1120,6 +1334,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      add_series_cohost: {
+        Args: { p_series_id: string; p_user_id: string }
+        Returns: undefined
+      }
       adjust_session_capacity: {
         Args: { p_coach_count: number; p_session_id: string }
         Returns: {
@@ -1134,10 +1352,12 @@ export type Database = {
           location: string
           location_url: string | null
           max_participants: number
+          occurrence_date: string | null
           premium_surcharge_idr: number
           price: number | null
           registration_state: Database["public"]["Enums"]["registration_state"]
           seats_per_coach: number | null
+          series_id: string | null
           starts_at: string
           status: Database["public"]["Enums"]["session_status"]
           title: string
@@ -1155,6 +1375,7 @@ export type Database = {
         Args: { p_membership_id: string }
         Returns: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -1166,7 +1387,7 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1186,6 +1407,7 @@ export type Database = {
         }
         Returns: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -1197,7 +1419,7 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1209,9 +1431,17 @@ export type Database = {
       all_time_leaderboard: {
         Args: { p_limit?: number }
         Returns: {
+          avatar_url: string
           full_name: string
           games_played: number
           is_me: boolean
+        }[]
+      }
+      apply_series_template: {
+        Args: { p_series_id: string }
+        Returns: {
+          skipped: number
+          updated: number
         }[]
       }
       can_review_gallery: { Args: { p_gallery_id: string }; Returns: boolean }
@@ -1226,6 +1456,28 @@ export type Database = {
       cancel_registration: {
         Args: { p_session_id: string }
         Returns: undefined
+      }
+      claim_email_outbox: {
+        Args: { p_limit: number }
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          dedupe_key: string | null
+          id: string
+          last_error: string | null
+          payload: Json
+          sent_at: string | null
+          session_id: string
+          type: Database["public"]["Enums"]["email_type"]
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "email_outbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       complete_match: {
         Args: { p_match_id: string }
@@ -1276,6 +1528,7 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["user_role"]
       }
+      delete_account: { Args: { p_user_id: string }; Returns: string[] }
       faq_create: {
         Args: {
           p_answer_en: string
@@ -1291,6 +1544,15 @@ export type Database = {
         Args: { p_direction: string; p_id: string }
         Returns: undefined
       }
+      generate_all_series: {
+        Args: never
+        Returns: {
+          created: number
+          failed: number
+          series: number
+        }[]
+      }
+      generate_series_now: { Args: { p_series_id: string }; Returns: number }
       host_add_participant: {
         Args: {
           p_session_id: string
@@ -1299,6 +1561,7 @@ export type Database = {
         }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1348,6 +1611,7 @@ export type Database = {
         }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1377,12 +1641,15 @@ export type Database = {
         }
       }
       is_admin: { Args: never; Returns: boolean }
+      is_series_host: { Args: { p_series_id: string }; Returns: boolean }
+      is_series_owner: { Args: { p_series_id: string }; Returns: boolean }
       is_session_host: { Args: { p_session_id: string }; Returns: boolean }
       is_session_owner: { Args: { p_session_id: string }; Returns: boolean }
       lock_current_membership: {
         Args: { p_user_id: string }
         Returns: {
           activated_by: string | null
+          anonymized_at: string | null
           cancelled_at: string | null
           created_at: string
           duration_days: number
@@ -1394,7 +1661,7 @@ export type Database = {
           quota_total: number
           refund_cutoff_hours: number
           started_at: string | null
-          user_id: string
+          user_id: string | null
         }
         SetofOptions: {
           from: "*"
@@ -1407,6 +1674,7 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1448,6 +1716,14 @@ export type Database = {
           total_checkins: number
         }[]
       }
+      publish_series_drafts: {
+        Args: { p_series_id: string; p_through?: string }
+        Returns: {
+          published: number
+          skipped: number
+        }[]
+      }
+      queue_session_reminders: { Args: never; Returns: number }
       register_for_session: {
         Args: { p_session_id: string }
         Returns: Database["public"]["CompositeTypes"]["registration_result"]
@@ -1471,6 +1747,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      remove_series_cohost: {
+        Args: { p_series_id: string; p_user_id: string }
+        Returns: undefined
       }
       report_attendance: {
         Args: { p_from?: string; p_to?: string }
@@ -1533,8 +1813,61 @@ export type Database = {
         Args: { p_action: string; p_photo_id: string }
         Returns: string
       }
+      series_generate_core: { Args: { p_series_id: string }; Returns: number }
+      series_lock_not_stopped: {
+        Args: { p_series_id: string }
+        Returns: {
+          coach_count: number | null
+          court_count: number
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_time: string
+          ends_on: string | null
+          first_date: string
+          id: string
+          kind: Database["public"]["Enums"]["session_kind"]
+          last_error: string | null
+          last_error_at: string | null
+          location: string
+          location_url: string | null
+          max_participants: number
+          premium_surcharge_idr: number
+          price: number | null
+          seats_per_coach: number | null
+          start_time: string
+          status: Database["public"]["Enums"]["series_status"]
+          stopped_at: string | null
+          title: string
+          updated_at: string
+          waitlist_capacity: number
+          weekday: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "session_series"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      series_require_host: { Args: { p_series_id: string }; Returns: undefined }
+      series_require_owner: {
+        Args: { p_series_id: string }
+        Returns: undefined
+      }
       session_is_public: { Args: { p_session_id: string }; Returns: boolean }
       session_lock_key: { Args: { p_session_id: string }; Returns: number }
+      set_series_status: {
+        Args: {
+          p_series_id: string
+          p_status: Database["public"]["Enums"]["series_status"]
+        }
+        Returns: undefined
+      }
+      skip_series_date: {
+        Args: { p_date: string; p_series_id: string }
+        Returns: undefined
+      }
       social_link_create: {
         Args: {
           p_is_visible: boolean
@@ -1571,10 +1904,18 @@ export type Database = {
         }
       }
       start_session: { Args: { p_session_id: string }; Returns: undefined }
+      stop_series: {
+        Args: { p_series_id: string }
+        Returns: {
+          deleted: number
+          kept: number
+        }[]
+      }
       transfer_participation: {
         Args: { p_participant_id: string; p_to_user_id: string }
         Returns: {
           added_by: string | null
+          anonymized_at: string | null
           bumped_at: string | null
           cancelled_at: string | null
           checked_in_at: string | null
@@ -1603,6 +1944,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      transfer_series_ownership: {
+        Args: { p_new_owner: string; p_series_id: string }
+        Returns: undefined
+      }
+      unskip_series_date: {
+        Args: { p_date: string; p_series_id: string }
+        Returns: undefined
+      }
       waitlist_position_of: {
         Args: { p_id: string; p_registered_at: string; p_session_id: string }
         Returns: number
@@ -1610,6 +1959,15 @@ export type Database = {
     }
     Enums: {
       court_status: "idle" | "in_use" | "unavailable"
+      email_type:
+        | "registration_confirmed"
+        | "registration_waitlisted"
+        | "registration_cancelled"
+        | "waitlist_promoted"
+        | "bumped"
+        | "session_cancelled"
+        | "session_changed"
+        | "session_reminder"
       featured_post_kind: "schedule" | "match" | "video" | "other"
       gallery_photo_status: "pending" | "approved"
       gender: "male" | "female"
@@ -1623,6 +1981,7 @@ export type Database = {
         | "media"
         | "other"
       registration_state: "closed" | "open"
+      series_status: "active" | "paused" | "stopped"
       session_host_role: "owner" | "cohost"
       session_kind: "open_play" | "drilling"
       session_status: "draft" | "scheduled" | "live" | "completed" | "cancelled"
@@ -1649,18 +2008,21 @@ export type Database = {
     }
   }
 }
+
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1679,15 +2041,16 @@ export type Tables<
       ? R
       : never
     : never
+
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1703,15 +2066,16 @@ export type TablesInsert<
       ? I
       : never
     : never
+
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1727,15 +2091,16 @@ export type TablesUpdate<
       ? U
       : never
     : never
+
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1743,15 +2108,16 @@ export type Enums<
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
     : never
+
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1759,6 +2125,7 @@ export type CompositeTypes<
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never
+
 export const Constants = {
   graphql_public: {
     Enums: {},
@@ -1766,6 +2133,16 @@ export const Constants = {
   public: {
     Enums: {
       court_status: ["idle", "in_use", "unavailable"],
+      email_type: [
+        "registration_confirmed",
+        "registration_waitlisted",
+        "registration_cancelled",
+        "waitlist_promoted",
+        "bumped",
+        "session_cancelled",
+        "session_changed",
+        "session_reminder",
+      ],
       featured_post_kind: ["schedule", "match", "video", "other"],
       gallery_photo_status: ["pending", "approved"],
       gender: ["male", "female"],
@@ -1774,6 +2151,7 @@ export const Constants = {
       partner_inquiry_status: ["new", "replied", "closed"],
       partner_inquiry_type: ["sponsorship", "event", "brand", "media", "other"],
       registration_state: ["closed", "open"],
+      series_status: ["active", "paused", "stopped"],
       session_host_role: ["owner", "cohost"],
       session_kind: ["open_play", "drilling"],
       session_status: ["draft", "scheduled", "live", "completed", "cancelled"],
@@ -1790,3 +2168,4 @@ export const Constants = {
     },
   },
 } as const
+

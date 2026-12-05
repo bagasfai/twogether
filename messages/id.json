@@ -47,8 +47,8 @@
     "featuredBody": "Jadwal terbaru, cuplikan pertandingan, dan video dari komunitas.",
     "socialsTitle": "Ikuti media sosial kami",
     "socialsBody": "Kami ada di platform yang biasa kamu pakai.",
-    "partnerCtaTitle": "Brand atau penyelenggara acara? Yuk kerja sama",
-    "partnerCtaBody": "Sponsor, event, kolaborasi brand, sampai liputan media. Ceritakan idemu ke kami.",
+    "partnerCtaTitle": "Brand atau penyelenggara acara? Yuk jadi partner kami",
+    "partnerCtaBody": "Sponsor, event, kemitraan brand, sampai liputan media. Ceritakan idemu ke kami.",
     "partnerCtaButton": "Jadi Partner Kami"
   },
   "sessionsList": {
@@ -88,7 +88,8 @@
     "registered": "Terdaftar",
     "confirmedBadge": "Terkonfirmasi",
     "waitlistBadge": "Waiting list",
-    "unnamed": "Pemain tanpa nama"
+    "unnamed": "Pemain tanpa nama",
+    "formerMember": "Mantan anggota"
   },
   "languageSwitcher": {
     "id": "ID",
@@ -256,5 +257,15 @@
       "messageLong": "Pesan maksimal 4000 karakter.",
       "spam": "Pesan tidak dapat dikirim."
     }
+  },
+  "accountDeleted": {
+    "message": "Akunmu sudah dihapus."
+  },
+  "pwa": {
+    "installTitle": "Pasang Jakbar Twogether",
+    "installBody": "Buka dari layar utama, seperti aplikasi.",
+    "installAction": "Pasang",
+    "iosBody": "Ketuk Bagikan, lalu Tambah ke Layar Utama.",
+    "dismiss": "Tutup"
   }
 }

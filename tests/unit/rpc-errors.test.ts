@@ -30,6 +30,16 @@ describe("mapRpcError", () => {
     ["JB024", "invalid_state"],
     ["JB025", "invalid_state"],
     ["JB026", "invalid_state"],
+    ["JB027", "player_in_match"],
+    ["JB028", "account_owns_sessions"],
+    ["JB029", "account_last_admin"],
+    ["JB030", "account_in_live_session"],
+    ["JB031", "account_deletion_retry"],
+    ["JB032", "account_owns_series"],
+    ["JB033", "invalid_state"],
+    ["JB034", "invalid_state"],
+    ["JB035", "invalid_state"],
+    ["JB036", "validation"],
   ] as const;
 
   it.each(cases)("maps %s to %s", (pgCode, appCode) => {
@@ -49,6 +59,46 @@ describe("mapRpcError", () => {
       expect(messageForCode(mapped.code).length).toBeGreaterThan(0);
       expect(mapped.message).toBe(messageForCode("invalid_state"));
     }
+  });
+
+  it("explains a blocked hand-over without telling a member to cancel a match", () => {
+    expect(mapRpcError({ code: "JB027" }).message).toBe(
+      "This player is in an active match. The seat can be handed over once the match ends or is cancelled.",
+    );
+  });
+
+  it("gives the account deletion codes their exact messages", () => {
+    expect(mapRpcError({ code: "JB028" }).message).toBe(
+      "You own upcoming sessions. Hand them over or cancel them before deleting your account.",
+    );
+    expect(mapRpcError({ code: "JB029" }).message).toBe(
+      "You are the only admin. Make someone else an admin before deleting this account.",
+    );
+    expect(mapRpcError({ code: "JB030" }).message).toBe(
+      "You are in a live session. Delete your account after it ends.",
+    );
+    expect(mapRpcError({ code: "JB031" }).message).toBe(
+      "Your account changed while it was being deleted. Try again.",
+    );
+  });
+
+  it("tells a series owner to stop or transfer the series", () => {
+    expect(mapRpcError({ code: "JB032" }).message).toBe(
+      "You own a recurring series. Stop it or transfer it to a co-host before deleting your account.",
+    );
+  });
+
+  it("maps JB033-JB035 to invalid_state and JB036 to validation with their messages", () => {
+    for (const pgCode of ["JB033", "JB034", "JB035"]) {
+      expect(mapRpcError({ code: pgCode, message: "internal wording" })).toMatchObject({
+        code: "invalid_state",
+        message: messageForCode("invalid_state"),
+      });
+    }
+    expect(mapRpcError({ code: "JB036" })).toMatchObject({
+      code: "validation",
+      message: messageForCode("validation"),
+    });
   });
 
   it("does not leak the raw database message for an internal failure", () => {

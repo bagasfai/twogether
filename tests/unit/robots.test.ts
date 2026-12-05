@@ -27,6 +27,15 @@ describe("robots", () => {
     });
   });
 
+  it.each([
+    "/manifest.webmanifest",
+    "/icons/icon-192.png",
+    "/icons/icon-512.png",
+    "/icons/icon-maskable-512.png",
+  ])("does not disallow %s", (pathname) => {
+    expect(DISALLOWED_PATHS.some((p) => pathname.startsWith(p))).toBe(false);
+  });
+
   it("points at the sitemap when the site URL is known", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://s.example");
     expect(robots().sitemap).toBe("https://s.example/sitemap.xml");

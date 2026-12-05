@@ -1,5 +1,7 @@
 "use client";
 
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { TeamNames } from "@/components/sessions/team-names";
 import { useMemo, useState, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -36,10 +38,6 @@ const STATUS_VARIANT: Record<MatchStatus, "default" | "secondary" | "outline" | 
   completed: "secondary",
   cancelled: "outline",
 };
-
-function TeamNames({ players }: { players: MatchEntry["team1"] }) {
-  return <span>{players.map((p) => p.fullName ?? "Unnamed player").join(" & ")}</span>;
-}
 
 export function MatchPanel({
   sessionId,
@@ -207,6 +205,7 @@ export function MatchPanel({
             <ul className="flex flex-col gap-1">
               {rotationQueue.map((p, index) => (
                 <li key={p.participantId} className="flex min-h-11 items-center gap-2 rounded-md px-2">
+                  <UserAvatar name={p.fullName} id={p.participantId} src={p.avatarUrl} size="sm" />
                   <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
                     <span className="text-muted-foreground">#{index + 1}</span> {p.fullName ?? "Unnamed player"}
                     <span className="block text-xs text-muted-foreground">{waitLabel(p)}</span>

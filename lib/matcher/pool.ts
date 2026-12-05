@@ -1,10 +1,12 @@
 import type { Gender } from "@/lib/players/levels";
 import type { PlayerAttributes } from "@/lib/players/resolve";
 import type { PoolPlayer } from "@/lib/matcher/types";
+import { participantDisplayName } from "@/lib/participants/display-name";
 
 export type RosterRow = {
   id: string;
   guest_name: string | null;
+  anonymized_at: string | null;
   profiles: { full_name: string | null } | null;
 };
 
@@ -29,7 +31,11 @@ export function buildPool(
       const attrs = attributes.get(row.id);
       return {
         participantId: row.id,
-        name: displayName(row.profiles?.full_name, row.guest_name) ?? "Unnamed player",
+        name: participantDisplayName({
+          fullName: row.profiles?.full_name ?? null,
+          guestName: row.guest_name,
+          anonymizedAt: row.anonymized_at,
+        }),
         gender: (attrs?.gender ?? null) as Gender | null,
         weight: attrs?.weight ?? unratedWeight,
         unrated: attrs?.unrated ?? true,

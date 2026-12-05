@@ -1,9 +1,6 @@
-import type { MatchEntry, MatchPlayer } from "@/lib/dal/matches";
+import type { MatchEntry } from "@/lib/dal/matches";
+import { TeamNames } from "@/components/sessions/team-names";
 import { formatTime } from "@/lib/format/datetime";
-
-function names(players: MatchPlayer[]): string {
-  return players.map((p) => p.fullName ?? "Player").join(" & ");
-}
 
 export function MatchHistoryList({ matches }: { matches: MatchEntry[] }) {
   if (matches.length === 0) {
@@ -20,7 +17,7 @@ export function MatchHistoryList({ matches }: { matches: MatchEntry[] }) {
             {match.completedAt ? <span>{formatTime(match.completedAt)}</span> : null}
           </div>
           <p className="mt-2 text-base font-medium">
-            {names(match.team1)} <span className="text-muted-foreground">vs</span> {names(match.team2)}
+            <TeamNames players={match.team1} /> <span className="text-muted-foreground">vs</span> <TeamNames players={match.team2} />
           </p>
         </li>
       ))}

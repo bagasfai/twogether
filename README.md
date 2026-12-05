@@ -61,6 +61,7 @@ Copy `.env.example` to `.env.local`. Read local Supabase values with `npx supaba
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only, bypasses RLS, never expose to the client |
 | `RESEND_API_KEY` | Server-only. Also set on the `send-email` edge function via `supabase secrets set` |
 | `RESEND_EMAIL_DOMAIN` | Verified Resend domain, no scheme. Mail is sent from `no-reply@<domain>` |
+| `CRON_SECRET` | Server-only. Vercel Cron sends it as a bearer token to `/api/cron/email`; unset makes the route answer 401 |
 | `NEXT_PUBLIC_SITE_URL` | Public origin for auth redirects. Must match `supabase/config.toml` `site_url` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET` | Google OAuth. Leave blank until credentials exist; provider is disabled in `config.toml` |
 | `PARTNER_INBOX_EMAIL` | Inbox for partner inquiries. Blank skips emailing; inquiries still show in `/admin` |
@@ -80,6 +81,25 @@ Local Supabase ports are remapped to the 5433x block so it can run next to other
 | `npm run lint` | ESLint |
 | `npm run test:unit` | Vitest, single run |
 | `npm run test:unit:watch` | Vitest, watch mode |
+| `npm run test:e2e` | Playwright end-to-end suite against the local stack |
+
+## End-to-end tests
+
+Playwright drives the real app (UI, Server Actions, RLS, RPCs) against the local Supabase stack. Nothing in Supabase is mocked.
+
+Prerequisites:
+
+- The local stack is running: `npx supabase start`.
+- The `supabase_edge_runtime_twogether` container is up. Signup and the password reset request go through the `send-email` hook and fail without it; `docker start supabase_edge_runtime_twogether` brings it back.
+- `.env.local` holds the local values (`NEXT_PUBLIC_SUPABASE_URL` on `127.0.0.1`, the local anon and service-role keys). The suite creates and deletes users with the service-role key, so it refuses to start unless the Supabase URL is `127.0.0.1` or `localhost` on the API port in `supabase/config.toml`.
+- Chromium is installed once: `npx playwright install chromium`.
+
+```bash
+npm run test:e2e          # headless, one worker
+npx playwright test --ui  # interactive runner
+```
+
+Playwright starts `next dev` on `http://127.0.0.1:3000` with `RESEND_API_KEY` empty, or reuses a dev server already listening there. A reused server keeps its own environment: the run aborts if that server does not read the local stack, and its `RESEND_API_KEY` stays as you set it, so the email outbox drain is live (to sink addresses only). Every run creates its own users and sessions and removes them again; it never touches the seed users. Test users' addresses are Resend sink addresses (`delivered+e2e-…@resend.dev`), so any mail a run does send goes to Resend's `delivered@resend.dev` sink and not to a real inbox.
 
 ## Database
 
@@ -110,6 +130,26 @@ update public.profiles set role = 'admin' where id = '<your-user-uuid>';
 
 The role-change guard exempts calls where `auth.uid()` is null, which covers the SQL editor and any `service_role` connection.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every push to `dev` and on every pull request into `main`. It has two jobs, run in parallel:
+
+- **`checks`** (no database): `npm run lint`, `next typegen` + `tsc --noEmit`, `npm run test:unit`.
+- **`db-and-e2e`**: boots the local Supabase stack, then runs `npm run build`, the pgTAP suite (`npx supabase test db`), the scripts in `scripts/` (`test-concurrent-*.sh`, `test-public-community-stats.sh`) and the Playwright suite. One failing suite does not skip the others. On failure, the Playwright traces are uploaded as the `playwright-traces` artifact. The build runs here, not in `checks`, because `/about` is prerendered and reads the database at build time.
+
+A red run on `dev` only warns. A pull request into `main` cannot be merged until both checks pass.
+
+CI uses no secrets: every credential comes from the stack it boots. CI turns off the `send-email` auth hook, so Auth uses its built-in mailer. The hook and Resend delivery are not tested in CI.
+
+Vercel builds only `main` (`git.deploymentEnabled` in `vercel.json`). Other branches, including pull request branches, get no preview deploy.
+
+### Release checklist
+
+1. CI is green on the `dev` head.
+2. If the release adds migrations, run `npx supabase db push` to the hosted project and check that it applied. If it touches `supabase/functions/`, redeploy that function.
+3. Open a `dev` → `main` pull request, wait for the required checks, and merge with a merge commit.
+4. Vercel builds and deploys `main`.
+
 ## Deployment
 
 The app deploys to Vercel and the backend to Supabase Cloud.
@@ -117,7 +157,7 @@ The app deploys to Vercel and the backend to Supabase Cloud.
 1. Push all migrations to the hosted project and confirm `types/supabase.ts` matches it.
 2. Deploy the `send-email` edge function (`--no-verify-jwt`) and set its secrets (`RESEND_API_KEY`, `RESEND_EMAIL_DOMAIN`, `SEND_EMAIL_HOOK_SECRET`).
 3. In the Supabase dashboard: enable the Auth Send Email hook, set the Site URL and redirect allow-list, and check the gallery storage bucket.
-4. Set Vercel environment variables to hosted values, including `NEXT_PUBLIC_SITE_URL`. Local values in Production break the build at `/sitemap.xml`.
+4. Set Vercel environment variables to hosted values, including `NEXT_PUBLIC_SITE_URL`. Local values in Production break the build at `/sitemap.xml`. Also set `CRON_SECRET` (any long random string) so the daily email cron in `vercel.json` can authenticate.
 5. Create the first admin (see above).
 
 ## Scope
